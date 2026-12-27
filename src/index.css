@@ -1,0 +1,44 @@
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  /* La escena no pinta fondo propio: en MR debe verse la habitación. */
+  background: #121418;
+  color: #e6e8eb;
+  font-family: system-ui, sans-serif;
+}
+
+.hud {
+  position: fixed;
+  top: 24px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+}
+
+.hud button {
+  pointer-events: auto;
+  padding: 14px 28px;
+  border: 0;
+  border-radius: 10px;
+  background: #5aa9ff;
+  color: #0b1220;
+  font: 600 18px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.hud button:focus-visible {
+  outline: 3px solid #e6e8eb;
+  outline-offset: 3px;
+}
+
+.hud button:disabled {
+  background: #3a414b;
+  color: #a9b1bc;
+  cursor: not-allowed;
+}

@@ -1,0 +1,57 @@
+# CLAUDE.md — Pizarra MR (Meta Quest 3S / WebXR)
+
+## Objetivo del proyecto
+Aplicación ligera de Realidad Mixta (MR) en WebXR para Meta Quest 3S que permite bocetar ideas sobre un pizarrón flotante claro con puntos tipo Canva usando los controles Touch Plus, alternar a modo oscuro opcional y guardar los bocetos como PNG en Supabase Storage + tabla de metadatos en Postgres (capa gratuita) para que agentes de IA los consuman después.
+
+## Stack y Reglas Obligatorias
+- **Stack:** Vite + React + TypeScript + Three.js + `@react-three/fiber` + `@react-three/drei` + `@react-three/xr` + `@supabase/supabase-js`.
+- **Gestor de paquetes:** Usar EXCLUSIVAMENTE `pnpm` (nunca `npm`).
+- **Seguridad:** No instalar paquetes nuevos sin listar primero su nombre exacto, propósito y repositorio oficial. Usar `--ignore-scripts` al instalar y validar con `pnpm audit`. `pnpm-workspace.yaml` bloquea versiones con menos de 3 días de publicadas (`minimumReleaseAge`); no saltarse esa espera.
+- **Mínimo privilegio en WebXR:** `src/lib/xrStore.ts` desactiva malla de la habitación, planos, anclas y manos. Activar un permiso solo si una función lo necesita.
+- **Red local:** `pnpm dev` escucha solo en la Mac. `pnpm dev:quest` abre el servidor a toda la red: usarlo solo en Wi-Fi de confianza y cerrarlo al terminar.
+- **Una sola copia de Three.js:** al actualizar `three`, actualizar también los `overrides` de `pnpm-workspace.yaml`.
+- **Sin Blender:** Todos los assets 3D (`.glb`) se generan por código con Python (`trimesh` + `numpy`) en `scripts/generate_tools_glb.py` y se validan con `pnpm exec gltf-transform inspect`.
+- **Rendimiento objetivo:** 72–90 Hz estables en Meta Quest 3S standalone (navegador Meta Quest Browser). Cero shaders pesados, cero post-procesado costoso.
+
+## Arquitectura Espacial y Spatial Tokens (unidades en metros)
+- **Zona Media (Lienzo principal):** Posición `[0, 1.35, -1.25]` en escritorio; en MR la altura se ajusta al entrar a `-10°` de los ojos, para usarla de pie o sentado, tamaño `1.20 m × 0.75 m` (ratio 16:10). Respaldado por un `<canvas>` HTML5 offscreen de `1920 × 1200 px` proyectado como `CanvasTexture`.
+  - Paleta confortable: fondo papel suave `#F2F2EE` con puntos `#B9BDC2` cada 3 cm, estilo pizarra de Canva (elegido tras probarlo en el visor). Las tintas deben contrastar con el papel. Nunca blanco puro `#FFFFFF`.
+- **Zona Cercana (Bandeja de herramientas):** Flota `0.10 m` debajo del borde inferior del lienzo, inclinada `25°` hacia el usuario, tamaño `0.90 m × 0.14 m`.
+  - Tamaño mínimo de botones: `0.06 m × 0.06 m`.
+  - Separar **Guardar en Supabase** y **Limpiar** en el extremo derecho para evitar clics accidentales.
+- **Grab Handle:** Barra de `0.30 m × 0.03 m` debajo del marco para arrastrar/reposicionar el pizarrón completo sin rayar el lienzo.
+- **Microinteracciones:** Hover en `150–200 ms` (escala `1.0 → 1.08`), pulso háptico corto (`15 ms`) al hacer hover en UI.
+
+## Mapa de Controles (Meta Quest Touch Plus - Mano Derecha)
+- **Trigger (Gatillo índice):** Dibujar sobre el lienzo / Clic en UI.
+- **Grip (Gatillo lateral):** Borrador rápido mientras se mantiene presionado, salvo si al presionarlo el rayo está sobre el Grab Handle; al soltar regresa a la herramienta activa.
+- **Grip sobre Grab Handle:** Mover y rotar el pizarrón completo.
+- **Joystick Izquierda / Derecha:** Ciclar herramienta (`pencil` → `pen` → `marker`).
+- **Joystick Arriba / Abajo:** Ajustar grosor del trazo (visible en el puntero).
+- **Botón A:** Deshacer último trazo (`Undo`).
+- **Botón B:** Alternar Passthrough (`immersive-ar`) ↔ Fondo oscuro minimalista de concentración.
+
+## Reglas de Assets 3D (`public/assets/models/`)
+- Archivos: `pencil.glb`, `pen.glb`, `marker.glb`, `eraser.glb`.
+- Pivote exacto en `(0, 0, 0)` en la punta; cuerpo extendido hacia `+Z` (apuntando hacia `-Z` del rayo WebXR).
+- Máximo 300 triángulos por modelo y `< 30 KB` cada uno. Material de acento nombrado `AccentColor`.
+
+## Historial de trazos (Hito 2)
+- Guardar los trazos como datos (puntos, color, grosor), nunca como copias del canvas: 30 copias de 1920 × 1200 ocupan ~276 MB.
+- Al superar 30 pasos, fijar el trazo más antiguo en un canvas base.
+- Los puntos van en una capa aparte para que el borrador no los borre.
+- Subir la textura a la GPU como máximo una vez por frame y solo si cambió.
+
+## Persistencia (Supabase)
+- Variables de entorno en `.env.local` (nunca commitear): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
+- Todo lo que empieza con `VITE_` queda **público** dentro de la app. Nunca poner ahí la clave `service_role` / secreta.
+- **RLS obligatorio** en la tabla `sketches` y políticas en el bucket antes de la primera subida. La clave pública no protege nada por sí sola.
+- Bucket `sketches` **privado**. Guardar en la tabla la ruta (`image_path`), no una URL pública; generar URLs firmadas y temporales para los agentes.
+- Exportar con `<canvas>.toBlob('image/png')`, subir el archivo y crear el registro (`id`, `created_at`, `image_path`, `title`).
+- Si el archivo sube pero el registro falla, tratarlo como error y conservar la copia local.
+- **Fallback offline:** Si falla la subida, guardar copia local en `IndexedDB` o disparar descarga para no perder el boceto.
+
+## Verificación antes de dar un hito por terminado
+1. `pnpm build`, `pnpm lint` y `pnpm audit` (sin `high` ni `critical`).
+2. Entrar a MR en el emulador (`pnpm dev` en Chrome) sin errores en consola.
+3. Probar en el Quest 3S real: el emulador no mide rendimiento ni comodidad.

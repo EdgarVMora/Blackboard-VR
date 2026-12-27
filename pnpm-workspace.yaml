@@ -1,0 +1,9 @@
+# Seguridad de la cadena de suministro
+# No instalar versiones publicadas hace menos de 3 días (en minutos)
+minimumReleaseAge: 4320
+
+# El emulador de desarrollo trae three 0.165 y choca con el nuestro: una sola copia.
+# Al actualizar three, actualizar también estas dos líneas.
+overrides:
+  '@iwer/sem>three': 0.188.0
+  '@iwer/devui>three': 0.188.0

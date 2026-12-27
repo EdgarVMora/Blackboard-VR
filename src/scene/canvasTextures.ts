@@ -1,0 +1,49 @@
+import { CanvasTexture, SRGBColorSpace } from 'three'
+import { BOARD, COLORS } from './spatialTokens'
+
+function createCanvas(width: number, height: number) {
+  const canvas = document.createElement('canvas')
+  canvas.width = width
+  canvas.height = height
+  const ctx = canvas.getContext('2d')
+  if (!ctx) throw new Error('El navegador no permite crear un canvas 2D')
+  return { canvas, ctx }
+}
+
+function toTexture(canvas: HTMLCanvasElement) {
+  const texture = new CanvasTexture(canvas)
+  texture.colorSpace = SRGBColorSpace
+  // Mantiene nítidas las líneas finas cuando el lienzo se mira en ángulo.
+  texture.anisotropy = 4
+  return texture
+}
+
+/** Papel suave con puntos, al estilo de una pizarra de Canva. */
+export function createBoardTexture() {
+  const { textureWidth: w, textureHeight: h, dotStepPx: step, dotRadiusPx: radius } = BOARD
+  const { canvas, ctx } = createCanvas(w, h)
+  ctx.fillStyle = COLORS.board
+  ctx.fillRect(0, 0, w, h)
+
+  ctx.fillStyle = COLORS.dot
+  ctx.beginPath()
+  for (let x = step / 2; x < w; x += step) {
+    for (let y = step / 2; y < h; y += step) {
+      ctx.moveTo(x + radius, y)
+      ctx.arc(x, y, radius, 0, Math.PI * 2)
+    }
+  }
+  ctx.fill()
+  return toTexture(canvas)
+}
+
+/** Etiqueta de botón. Usa la fuente del sistema para no descargar nada de terceros. */
+export function createLabelTexture(label: string) {
+  const { canvas, ctx } = createCanvas(256, 256)
+  ctx.fillStyle = COLORS.label
+  ctx.font = '600 58px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(label, 128, 128, 236)
+  return toTexture(canvas)
+}
