@@ -1,7 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { BOARD, COLORS } from './spatialTokens'
 
-function createCanvas(width: number, height: number) {
+export function createCanvas(width: number, height: number) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
@@ -13,15 +13,14 @@ function createCanvas(width: number, height: number) {
 function toTexture(canvas: HTMLCanvasElement) {
   const texture = new CanvasTexture(canvas)
   texture.colorSpace = SRGBColorSpace
-  // Mantiene nítidas las líneas finas cuando el lienzo se mira en ángulo.
+  // Mantiene nítido el texto cuando se mira en ángulo.
   texture.anisotropy = 4
   return texture
 }
 
 /** Papel suave con puntos, al estilo de una pizarra de Canva. */
-export function createBoardTexture() {
+export function drawPaper(ctx: CanvasRenderingContext2D) {
   const { textureWidth: w, textureHeight: h, dotStepPx: step, dotRadiusPx: radius } = BOARD
-  const { canvas, ctx } = createCanvas(w, h)
   ctx.fillStyle = COLORS.board
   ctx.fillRect(0, 0, w, h)
 
@@ -34,7 +33,6 @@ export function createBoardTexture() {
     }
   }
   ctx.fill()
-  return toTexture(canvas)
 }
 
 /** Etiqueta de botón. Usa la fuente del sistema para no descargar nada de terceros. */

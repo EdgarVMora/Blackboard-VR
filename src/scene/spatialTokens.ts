@@ -41,7 +41,7 @@ export const BUTTON = {
   size: 0.06,
   gap: 0.012,
   /** Separación extra que aísla las acciones difíciles de revertir. */
-  groupGap: 0.045,
+  groupGap: 0.035,
   hoverScale: 1.08,
   hoverSeconds: 0.18,
 } as const
@@ -55,4 +55,5 @@ export const COLORS = {
   buttonHover: '#BFD7FA',
   handle: '#8A93A0',
   label: '#1F2328',
+  selected: '#1D6FE0',
 } as const

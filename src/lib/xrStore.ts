@@ -21,7 +21,12 @@ export const xrStore = createXRStore({
   controller: {
     rayPointer: {
       rayModel: { color: POINTER_COLOR, opacity: 0.8 },
-      cursorModel: { color: POINTER_COLOR, opacity: 0.8 },
+      cursorModel: {
+        color: POINTER_COLOR,
+        // Sobre el lienzo ya se ve la retícula del trazo.
+        opacity: (pointer) =>
+          pointer.getIntersection()?.object.name === 'board-surface' ? 0 : 0.8,
+      },
     },
   },
   // Mínimo privilegio: la pizarra no necesita conocer la habitación ni las manos.

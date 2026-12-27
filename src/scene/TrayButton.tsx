@@ -9,9 +9,11 @@ type TrayButtonProps = {
   label: string
   /** Si se indica, el botón es una muestra de color sin texto. */
   swatch?: string
+  selected: boolean
+  onPress?: () => void
 }
 
-export function TrayButton({ x, label, swatch }: TrayButtonProps) {
+export function TrayButton({ x, label, swatch, selected, onPress }: TrayButtonProps) {
   const visual = useRef<Group>(null)
   const progress = useRef(0)
   const [hovered, setHovered] = useState(false)
@@ -29,17 +31,41 @@ export function TrayButton({ x, label, swatch }: TrayButtonProps) {
 
   const onPointerEnter = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation()
-    setHovered(true)
+    if (onPress) setHovered(true)
+  }
+
+  // Responde al presionar, no al soltar: el clic de la librería ignora
+  // las pulsaciones de más de 300 ms, comunes al empezar en VR.
+  const onPointerDown = (event: ThreeEvent<PointerEvent>) => {
+    event.stopPropagation()
+    if (event.button === 0) onPress?.()
   }
 
   return (
     <group name={`button-${label}`} position={[x, 0, 0.006]}>
       {/* Zona de contacto fija: si creciera con el hover, parpadearía en el borde. */}
-      <mesh onPointerEnter={onPointerEnter} onPointerLeave={() => setHovered(false)}>
+      <mesh
+        pointerEventsType={{ deny: 'grab' }}
+        onPointerEnter={onPointerEnter}
+        onPointerLeave={() => setHovered(false)}
+        onPointerDown={onPointerDown}
+      >
         <planeGeometry args={[BUTTON.size, BUTTON.size]} />
         <meshBasicMaterial transparent opacity={0} depthWrite={false} />
       </mesh>
       <group ref={visual}>
+        {selected && (
+          <>
+            <mesh position-z={-0.002} raycast={() => null}>
+              <planeGeometry args={[BUTTON.size + 0.01, BUTTON.size + 0.01]} />
+              <meshBasicMaterial color={COLORS.selected} />
+            </mesh>
+            <mesh position-z={-0.001} raycast={() => null}>
+              <planeGeometry args={[BUTTON.size + 0.005, BUTTON.size + 0.005]} />
+              <meshBasicMaterial color={COLORS.button} />
+            </mesh>
+          </>
+        )}
         <mesh raycast={() => null}>
           <planeGeometry args={[BUTTON.size, BUTTON.size]} />
           <meshBasicMaterial color={swatch ?? (hovered ? COLORS.buttonHover : COLORS.button)} />
@@ -47,7 +73,12 @@ export function TrayButton({ x, label, swatch }: TrayButtonProps) {
         {texture && (
           <mesh position-z={0.001} raycast={() => null}>
             <planeGeometry args={[BUTTON.size, BUTTON.size]} />
-            <meshBasicMaterial map={texture} transparent depthWrite={false} />
+            <meshBasicMaterial
+              map={texture}
+              transparent
+              opacity={onPress ? 1 : 0.35}
+              depthWrite={false}
+            />
           </mesh>
         )}
       </group>

@@ -39,7 +39,8 @@ Aplicación ligera de Realidad Mixta (MR) en WebXR para Meta Quest 3S que permit
 ## Historial de trazos (Hito 2)
 - Guardar los trazos como datos (puntos, color, grosor), nunca como copias del canvas: 30 copias de 1920 × 1200 ocupan ~276 MB.
 - Al superar 30 pasos, fijar el trazo más antiguo en un canvas base.
-- Los puntos van en una capa aparte para que el borrador no los borre.
+- El borrador repinta el papel con sus puntos (patrón), así basta un solo lienzo opaco.
+- **Limpiar** es una operación más del historial: se puede deshacer.
 - Subir la textura a la GPU como máximo una vez por frame y solo si cambió.
 
 ## Persistencia (Supabase)

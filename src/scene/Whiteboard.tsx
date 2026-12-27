@@ -1,8 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { useXR } from '@react-three/xr'
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import type { Group } from 'three'
-import { createBoardTexture } from './canvasTextures'
+import { BoardSurface } from './BoardSurface'
 import { BOARD, COLORS, HANDLE } from './spatialTokens'
 import { ToolTray } from './ToolTray'
 
@@ -13,8 +13,6 @@ export function Whiteboard() {
   const needsPlacement = useRef(false)
   const session = useXR((state) => state.session)
   const referenceSpace = useXR((state) => state.originReferenceSpace)
-  const texture = useMemo(() => createBoardTexture(), [])
-  useEffect(() => () => texture.dispose(), [texture])
 
   useEffect(() => {
     needsPlacement.current = session != null
@@ -36,10 +34,7 @@ export function Whiteboard() {
         <planeGeometry args={[BOARD.width + FRAME_MARGIN, BOARD.height + FRAME_MARGIN]} />
         <meshBasicMaterial color={COLORS.frame} />
       </mesh>
-      <mesh name="board-surface">
-        <planeGeometry args={[BOARD.width, BOARD.height]} />
-        <meshBasicMaterial map={texture} />
-      </mesh>
+      <BoardSurface />
       <mesh name="grab-handle" position={[0, HANDLE.y, 0]}>
         <boxGeometry args={[HANDLE.width, HANDLE.height, 0.015]} />
         <meshBasicMaterial color={COLORS.handle} />

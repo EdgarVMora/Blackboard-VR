@@ -1,11 +1,27 @@
 import { Canvas } from '@react-three/fiber'
 import { XR } from '@react-three/xr'
+import { useEffect } from 'react'
+import { sketch } from './drawing/sketch'
 import { EnterMR } from './EnterMR'
 import { xrStore } from './lib/xrStore'
 import { BOARD } from './scene/spatialTokens'
 import { Whiteboard } from './scene/Whiteboard'
 
+function useUndoShortcut() {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key !== 'z') return
+      event.preventDefault()
+      sketch.undo()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+}
+
 export function App() {
+  useUndoShortcut()
+
   return (
     <>
       <Canvas

@@ -1,18 +1,44 @@
+import { sketch } from '../drawing/sketch'
+import {
+  INK_COLORS,
+  selectColor,
+  selectTool,
+  useToolState,
+  type Tool,
+} from '../drawing/toolStore'
 import { BUTTON, COLORS, TRAY } from './spatialTokens'
 import { TrayButton } from './TrayButton'
 
-type ButtonSpec = { label: string; swatch?: string }
+type ButtonSpec = {
+  label: string
+  tool?: Tool
+  swatch?: string
+  /** Sin acción, el botón se muestra desactivado. */
+  onPress?: () => void
+}
+
+const toolButton = (label: string, tool: Tool): ButtonSpec => ({
+  label,
+  tool,
+  onPress: () => selectTool(tool),
+})
 
 /** Grupos de izquierda a derecha. Limpiar y Guardar quedan aislados al final. */
 const GROUPS: ButtonSpec[][] = [
-  [{ label: 'Lápiz' }, { label: 'Pluma' }, { label: 'Plumón' }, { label: 'Borrador' }],
   [
-    { label: 'Negro', swatch: '#1F2328' },
-    { label: 'Azul', swatch: '#1D6FE0' },
-    { label: 'Naranja', swatch: '#D97706' },
-    { label: 'Rojo', swatch: '#D93A32' },
+    toolButton('Lápiz', 'pencil'),
+    toolButton('Pluma', 'pen'),
+    toolButton('Plumón', 'marker'),
+    toolButton('Borrador', 'eraser'),
   ],
-  [{ label: 'Limpiar' }, { label: 'Guardar' }],
+  Object.entries(INK_COLORS).map(([label, swatch]) => ({
+    label,
+    swatch,
+    onPress: () => selectColor(swatch),
+  })),
+  [{ label: 'Deshacer', onPress: sketch.undo }],
+  // Guardar se conecta en el Hito 4.
+  [{ label: 'Limpiar', onPress: sketch.clear }, { label: 'Guardar' }],
 ]
 
 function layout(groups: ButtonSpec[][]) {
@@ -32,14 +58,19 @@ function layout(groups: ButtonSpec[][]) {
 const BUTTONS = layout(GROUPS)
 
 export function ToolTray() {
+  const { tool, color } = useToolState()
   return (
     <group name="tool-tray" position={[0, TRAY.y, TRAY.z]} rotation-x={-TRAY.tilt}>
       <mesh>
         <planeGeometry args={[TRAY.width, TRAY.height]} />
         <meshBasicMaterial color={COLORS.tray} />
       </mesh>
-      {BUTTONS.map((button) => (
-        <TrayButton key={button.label} {...button} />
+      {BUTTONS.map(({ tool: buttonTool, ...button }) => (
+        <TrayButton
+          key={button.label}
+          {...button}
+          selected={buttonTool ? buttonTool === tool : button.swatch === color}
+        />
       ))}
     </group>
   )
