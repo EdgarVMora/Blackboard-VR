@@ -1,158 +1,320 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
+import { createStore } from '../lib/createStore'
 import { createCanvas, drawPaper } from '../scene/canvasTextures'
 import { BOARD } from '../scene/spatialTokens'
+import { drawNote, fitsOnBoard, noteBounds, type Note } from './notes'
 import { createPointFilter, type Point } from './pointFilter'
+import { clipToCanvas, contains, intersects, type Rect } from './rect'
+import { drawShape, isEmptyShape, shapeBounds, snapToGrid, type Shape } from './shapes'
+import {
+  applyBrush,
+  drawDot,
+  drawLastSegment,
+  drawStroke,
+  drawTail,
+  lastSegmentBounds,
+  type Stroke,
+} from './strokes'
+import { isShapeTool, type ActiveTool } from './tools'
 
 export const MAX_UNDO = 30
 /** Movimientos menores (en px) no aportan detalle y solo gastan memoria. */
 const MIN_POINT_DISTANCE = 1
+/** Con menos movimiento (en px) se considera un toque, no un arrastre. */
+const DRAG_THRESHOLD = 30
 
-/** `color: null` borra: repinta el papel con sus puntos. */
-export type Brush = { color: string | null; width: number }
-type Stroke = Brush & { points: Point[] }
-type Operation = { kind: 'stroke'; stroke: Stroke } | { kind: 'clear' }
+type Operation =
+  | { kind: 'stroke'; stroke: Stroke }
+  | { kind: 'shape'; shape: Shape }
+  | { kind: 'note'; id: number; before: Note | null; after: Note | null }
+  | { kind: 'clear'; notes: Note[] }
+
+/** Lo que está haciendo el gatillo en este momento. */
+type Action =
+  | { kind: 'stroke'; stroke: Stroke; filter: ReturnType<typeof createPointFilter> }
+  | { kind: 'shape'; shape: Shape; raw: Point; filter: ReturnType<typeof createPointFilter> }
+  | { kind: 'text'; start: Point; note: Note | null; moved: boolean; tool: ActiveTool }
+  /** El borrador quitó una nota: no hace nada más hasta soltar. */
+  | { kind: 'spent' }
 
 const { textureWidth: W, textureHeight: H } = BOARD
-
-function midpoint(a: Point, b: Point): Point {
-  return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }
-}
+const FULL: Rect = { x: 0, y: 0, width: W, height: H }
 
 /**
- * Boceto de la pizarra. Guarda los trazos como datos, no como imágenes:
- * `base` contiene lo que ya no se puede deshacer e `history` lo que sí.
+ * Boceto de la pizarra. Guarda las operaciones como datos, no como imágenes:
+ * `base` contiene la tinta que ya no se puede deshacer e `history` lo que sí.
+ * Lo que se ve (`view`) es la tinta (`ink`) con las notas encima.
  */
 function createSketch() {
   const paper = createCanvas(W, H)
   drawPaper(paper.ctx)
-  const base = createCanvas(W, H)
-  base.ctx.drawImage(paper.canvas, 0, 0)
-  const view = createCanvas(W, H)
-  view.ctx.drawImage(paper.canvas, 0, 0)
+  const [base, ink, view] = [createCanvas(W, H), createCanvas(W, H), createCanvas(W, H)]
+  for (const { ctx } of [base, ink, view]) ctx.drawImage(paper.canvas, 0, 0)
 
-  const paperPattern = view.ctx.createPattern(paper.canvas, 'no-repeat')
-  if (!paperPattern) throw new Error('No se pudo preparar el borrador')
+  const pattern = ink.ctx.createPattern(paper.canvas, 'no-repeat')
+  if (!pattern) throw new Error('No se pudo preparar el borrador')
+  const paperPattern = pattern
 
   const texture = new CanvasTexture(view.canvas)
   texture.colorSpace = SRGBColorSpace
   texture.anisotropy = 4
 
   const history: Operation[] = []
-  let active: { stroke: Stroke; filter: ReturnType<typeof createPointFilter> } | null = null
+  const notes = new Map<number, Note>()
+  let nextNoteId = 1
+  /** Aumenta con cada cambio visible: sirve para saber si hay algo nuevo que guardar. */
+  let revision = 0
+  let active: Action | null = null
+  /** Nota que se está escribiendo y cómo era antes. */
+  let editing: { id: number; before: Note | null } | null = null
+  /** Avisa a la interfaz para mostrar u ocultar el teclado. */
+  const writing = createStore({ active: false })
 
-  function applyBrush(ctx: CanvasRenderingContext2D, { color, width }: Brush) {
-    const paint = color ?? paperPattern!
-    ctx.strokeStyle = paint
-    ctx.fillStyle = paint
-    ctx.lineWidth = width
-    ctx.lineCap = 'round'
-    ctx.lineJoin = 'round'
+  /** Actualiza solo la zona indicada de lo que se ve. */
+  function compose(area: Rect = FULL) {
+    const rect = clipToCanvas(area, W, H)
+    if (!rect) return
+    const { ctx } = view
+    const { x, y, width, height } = rect
+    ctx.drawImage(ink.canvas, x, y, width, height, x, y, width, height)
+    for (const note of notes.values()) {
+      const isEditing = editing?.id === note.id
+      if (!intersects(noteBounds(note, isEditing), rect)) continue
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(x, y, width, height)
+      ctx.clip()
+      drawNote(ctx, note, isEditing)
+      ctx.restore()
+    }
+    texture.needsUpdate = true
+    revision++
   }
 
-  function drawDot(ctx: CanvasRenderingContext2D, stroke: Stroke) {
-    const [{ x, y }] = stroke.points
-    ctx.beginPath()
-    ctx.arc(x, y, stroke.width / 2, 0, Math.PI * 2)
-    ctx.fill()
+  function setNote(id: number, note: Note | null) {
+    if (note) notes.set(id, note)
+    else notes.delete(id)
   }
 
-  /** Añade al trazado el tramo que aporta el punto `i`, curvado por los puntos medios. */
-  function traceSegment(ctx: CanvasRenderingContext2D, points: Point[], i: number) {
-    const end = midpoint(points[i - 1], points[i])
-    if (i === 1) ctx.lineTo(end.x, end.y)
-    else ctx.quadraticCurveTo(points[i - 1].x, points[i - 1].y, end.x, end.y)
-  }
-
-  function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke) {
-    const { points } = stroke
-    applyBrush(ctx, stroke)
-    drawDot(ctx, stroke)
-    if (points.length < 2) return
-    ctx.beginPath()
-    ctx.moveTo(points[0].x, points[0].y)
-    for (let i = 1; i < points.length; i++) traceSegment(ctx, points, i)
-    const last = points[points.length - 1]
-    ctx.lineTo(last.x, last.y)
-    ctx.stroke()
-  }
-
-  function drawOperation(ctx: CanvasRenderingContext2D, operation: Operation) {
+  /** Las notas no son tinta: su estado actual ya vive en `notes`. */
+  function drawInk(ctx: CanvasRenderingContext2D, operation: Operation) {
     if (operation.kind === 'clear') ctx.drawImage(paper.canvas, 0, 0)
-    else drawStroke(ctx, operation.stroke)
+    else if (operation.kind === 'stroke') drawStroke(ctx, operation.stroke, paperPattern)
+    else if (operation.kind === 'shape') drawShape(ctx, operation.shape)
   }
 
   function commit(operation: Operation) {
     history.push(operation)
-    if (history.length > MAX_UNDO) drawOperation(base.ctx, history.shift()!)
+    if (history.length > MAX_UNDO) drawInk(base.ctx, history.shift()!)
   }
 
-  function begin(point: Point, brush: Brush, now: number) {
+  function noteAt(point: Point) {
+    return [...notes.values()].reverse().find((note) => contains(noteBounds(note), point)) ?? null
+  }
+
+  function beginStroke(point: Point, { tool, color, width }: ActiveTool, now: number) {
+    const stroke: Stroke = { color: tool === 'eraser' ? null : color, width, points: [point] }
+    active = { kind: 'stroke', stroke, filter: createPointFilter(point, now) }
+    applyBrush(ink.ctx, stroke, paperPattern)
+    drawDot(ink.ctx, stroke)
+    compose(lastSegmentBounds(stroke))
+  }
+
+  function begin(point: Point, tool: ActiveTool, now: number) {
     end()
-    const stroke: Stroke = { ...brush, points: [point] }
-    active = { stroke, filter: createPointFilter(point, now) }
-    applyBrush(view.ctx, stroke)
-    drawDot(view.ctx, stroke)
-    texture.needsUpdate = true
+    endNote()
+    if (tool.tool === 'text') {
+      active = { kind: 'text', start: point, note: noteAt(point), moved: false, tool }
+    } else if (isShapeTool(tool.tool)) {
+      const from = snapToGrid(point)
+      const shape: Shape = {
+        kind: tool.tool,
+        from,
+        to: from,
+        color: tool.color,
+        width: tool.width,
+      }
+      active = { kind: 'shape', shape, raw: point, filter: createPointFilter(point, now) }
+    } else {
+      const note = tool.tool === 'eraser' ? noteAt(point) : null
+      if (!note) return beginStroke(point, tool, now)
+      active = { kind: 'spent' }
+      setNote(note.id, null)
+      commit({ kind: 'note', id: note.id, before: note, after: null })
+      compose()
+    }
+  }
+
+  function extendStroke({ stroke, filter }: Extract<Action, { kind: 'stroke' }>, raw: Point, now: number) {
+    const { points } = stroke
+    const point = filter(raw, now)
+    const last = points[points.length - 1]
+    if (Math.hypot(point.x - last.x, point.y - last.y) < MIN_POINT_DISTANCE) return
+    points.push(point)
+    drawLastSegment(ink.ctx, stroke)
+    compose(lastSegmentBounds(stroke))
+  }
+
+  /** La vista previa solo se pinta en `view`; la tinta no cambia hasta soltar. */
+  function extendShape(action: Extract<Action, { kind: 'shape' }>, raw: Point, now: number) {
+    action.raw = raw
+    moveShapeEnd(action.shape, action.filter(raw, now))
+  }
+
+  function moveShapeEnd(shape: Shape, point: Point) {
+    const to = snapToGrid(point, shape.to)
+    if (to.x === shape.to.x && to.y === shape.to.y) return
+    compose(shapeBounds(shape))
+    shape.to = to
+    drawShape(view.ctx, shape)
+  }
+
+  function dragNote(action: Extract<Action, { kind: 'text' }>, raw: Point) {
+    const { start, note } = action
+    const dx = raw.x - start.x
+    const dy = raw.y - start.y
+    if (!action.moved && Math.hypot(dx, dy) < DRAG_THRESHOLD) return
+    action.moved = true
+    if (!note) return
+    const current = notes.get(note.id) ?? note
+    const { x, y } = snapToGrid({ x: note.x + dx, y: note.y + dy }, current)
+    if (x === current.x && y === current.y) return
+    const moved = { ...note, x, y }
+    // Dentro del lienzo de verdad, para que al volver a tomarla no salte.
+    const box = noteBounds(moved)
+    setNote(note.id, { ...moved, x: box.x, y: box.y })
+    compose(noteBounds(current))
+    compose(box)
   }
 
   function extend(raw: Point, now: number) {
-    if (!active) return
-    const { points } = active.stroke
-    const point = active.filter(raw, now)
-    const last = points[points.length - 1]
-    if (Math.hypot(point.x - last.x, point.y - last.y) < MIN_POINT_DISTANCE) return
-
-    points.push(point)
-    const i = points.length - 1
-    const start = i === 1 ? points[0] : midpoint(points[i - 2], points[i - 1])
-    const { ctx } = view
-    ctx.beginPath()
-    ctx.moveTo(start.x, start.y)
-    traceSegment(ctx, points, i)
-    ctx.stroke()
-    texture.needsUpdate = true
+    if (active?.kind === 'stroke') extendStroke(active, raw, now)
+    else if (active?.kind === 'shape') extendShape(active, raw, now)
+    else if (active?.kind === 'text') dragNote(active, raw)
   }
 
+  /** Cierra la acción del gatillo y la añade al historial. */
   function end() {
     if (!active) return
-    const { stroke } = active
+    const action = active
     active = null
-    const { points } = stroke
-    if (points.length > 1) {
-      const last = points[points.length - 1]
-      const start = midpoint(points[points.length - 2], last)
-      view.ctx.beginPath()
-      view.ctx.moveTo(start.x, start.y)
-      view.ctx.lineTo(last.x, last.y)
-      view.ctx.stroke()
-      texture.needsUpdate = true
+    if (action.kind === 'stroke') {
+      const { stroke } = action
+      if (stroke.points.length > 1) {
+        drawTail(ink.ctx, stroke)
+        compose(lastSegmentBounds(stroke))
+      }
+      commit({ kind: 'stroke', stroke })
+    } else if (action.kind === 'shape') {
+      const { shape, raw } = action
+      // El filtro va un poco atrás de la mano: al soltar cuenta el punto real.
+      moveShapeEnd(shape, raw)
+      if (isEmptyShape(shape)) return
+      drawShape(ink.ctx, shape)
+      compose(shapeBounds(shape))
+      commit({ kind: 'shape', shape })
+    } else if (action.kind === 'text' && action.note) {
+      const { id } = action.note
+      const after = notes.get(id) ?? null
+      if (after !== action.note) commit({ kind: 'note', id, before: action.note, after })
     }
-    commit({ kind: 'stroke', stroke })
+  }
+
+  /** Al soltar el gatillo: con el texto, un toque sin arrastrar abre la nota. */
+  function release() {
+    const action = active
+    end()
+    if (action?.kind === 'text' && !action.moved) startNote(action)
+  }
+
+  function startNote({ note, start, tool }: Extract<Action, { kind: 'text' }>) {
+    const id = note?.id ?? nextNoteId++
+    editing = { id, before: note }
+    setNote(id, note ?? { id, ...snapToGrid(start), text: '', color: tool.color, size: tool.width })
+    writing.set({ active: true })
+    compose()
+  }
+
+  const noteText = () => (editing && notes.get(editing.id)?.text) ?? ''
+
+  /** Cambia el texto completo de la nota que se está escribiendo. */
+  function typeNote(text: string) {
+    const current = editing && notes.get(editing.id)
+    if (!editing || !current) return
+    const next = { ...current, text }
+    if (!fitsOnBoard(next)) return
+    setNote(editing.id, next)
+    compose()
+  }
+
+  function endNote() {
+    if (!editing) return
+    const { id, before } = editing
+    const note = notes.get(id)
+    editing = null
+    writing.set({ active: false })
+    const text = note?.text.trim() ?? ''
+    if (!note || text === (before?.text ?? '')) {
+      setNote(id, before)
+    } else {
+      // Borrar todo el texto de una nota la quita.
+      const { x, y } = noteBounds({ ...note, text })
+      const after = text ? { ...note, text, x, y } : null
+      setNote(id, after)
+      commit({ kind: 'note', id, before, after })
+    }
+    compose()
   }
 
   /** Devuelve `false` si no había nada que deshacer. */
   function undo() {
     end()
-    if (!history.pop()) return false
-    view.ctx.drawImage(base.canvas, 0, 0)
-    for (const operation of history) drawOperation(view.ctx, operation)
-    texture.needsUpdate = true
+    endNote()
+    const operation = history.pop()
+    if (!operation) return false
+    if (operation.kind === 'note') {
+      setNote(operation.id, operation.before)
+    } else {
+      if (operation.kind === 'clear') for (const note of operation.notes) setNote(note.id, note)
+      ink.ctx.drawImage(base.canvas, 0, 0)
+      for (const previous of history) drawInk(ink.ctx, previous)
+    }
+    compose()
     return true
   }
 
   /** Limpiar es una operación más del historial: se puede deshacer. */
   function clear() {
     end()
+    endNote()
     if (history[history.length - 1]?.kind === 'clear') return
-    const operation: Operation = { kind: 'clear' }
-    drawOperation(view.ctx, operation)
+    const operation: Operation = { kind: 'clear', notes: [...notes.values()] }
+    notes.clear()
+    drawInk(ink.ctx, operation)
     commit(operation)
-    texture.needsUpdate = true
+    compose()
   }
 
   const isDrawing = () => active !== null
+  const isWriting = () => editing !== null
 
-  return { texture, canvas: view.canvas, isDrawing, begin, extend, end, undo, clear }
+  return {
+    texture,
+    canvas: view.canvas,
+    getRevision: () => revision,
+    isDrawing,
+    isWriting,
+    useIsWriting: () => writing.use().active,
+    noteText,
+    begin,
+    extend,
+    end,
+    release,
+    typeNote,
+    endNote,
+    undo,
+    clear,
+  }
 }
 
 export const sketch = createSketch()

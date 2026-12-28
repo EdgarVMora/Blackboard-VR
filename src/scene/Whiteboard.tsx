@@ -1,11 +1,13 @@
 import { useFrame } from '@react-three/fiber'
 import { useXR } from '@react-three/xr'
 import { useEffect, useRef } from 'react'
-import type { Group } from 'three'
+import type { Group, Object3D } from 'three'
+import { sketch } from '../drawing/sketch'
 import { BoardSurface } from './BoardSurface'
 import { GrabHandle } from './GrabHandle'
+import { NoteKeyboard } from './NoteKeyboard'
 import { placeBoard } from './placement'
-import { BOARD, COLORS } from './spatialTokens'
+import { BOARD, COLORS, HANDLE } from './spatialTokens'
 import { StatusLabel } from './StatusLabel'
 import { ToolTray } from './ToolTray'
 import { TouchControls } from './TouchControls'
@@ -14,10 +16,12 @@ const FRAME_MARGIN = 0.02
 
 export function Whiteboard() {
   const root = useRef<Group>(null)
-  const handleHovered = useRef(false)
+  const grabTargetRef = useRef<Object3D>(null)
   const needsPlacement = useRef(false)
   const referenceSpace = useXR((state) => state.originReferenceSpace)
   const inSession = useXR((state) => state.session != null)
+
+  const isWriting = sketch.useIsWriting()
 
   useEffect(() => {
     if (inSession) return
@@ -47,16 +51,22 @@ export function Whiteboard() {
 
   return (
     <>
-      <TouchControls board={root} handleHovered={handleHovered} />
+      <TouchControls board={root} grabTargetRef={grabTargetRef} />
       <group ref={root} name="whiteboard" position={[0, BOARD.defaultHeight, -BOARD.distance]}>
         <mesh position-z={-0.004}>
           <planeGeometry args={[BOARD.width + FRAME_MARGIN, BOARD.height + FRAME_MARGIN]} />
           <meshBasicMaterial color={COLORS.frame} />
         </mesh>
         <BoardSurface />
-        <GrabHandle hoveredRef={handleHovered} />
-        <StatusLabel />
-        <ToolTray />
+        {isWriting ? (
+          <NoteKeyboard grabTargetRef={grabTargetRef} />
+        ) : (
+          <>
+            <GrabHandle y={HANDLE.y} target={root} grabTargetRef={grabTargetRef} />
+            <StatusLabel />
+            <ToolTray />
+          </>
+        )}
       </group>
     </>
   )

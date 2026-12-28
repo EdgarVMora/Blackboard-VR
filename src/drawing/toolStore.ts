@@ -1,5 +1,5 @@
 import { createStore } from '../lib/createStore'
-import type { Brush } from './sketch'
+import { DRAW_TOOLS, isShapeTool, type ActiveTool, type DrawTool, type Tool } from './tools'
 
 export const INK_COLORS = {
   Negro: '#1F2328',
@@ -8,39 +8,42 @@ export const INK_COLORS = {
   Rojo: '#D93A32',
 } as const
 
-const INK_TOOLS = ['pencil', 'pen', 'marker'] as const
-export type InkTool = (typeof INK_TOOLS)[number]
-export type Tool = InkTool | 'eraser'
-
 const WIDTH_STEP = 5
 const MIN_WIDTH = 5
+/** Una letra más pequeña no se lee en el visor. */
+const MIN_TEXT_SIZE = 25
 const MAX_WIDTH = 100
+
+/** Las figuras comparten grosor, para que combinen entre sí. */
+type WidthKey = 'pencil' | 'pen' | 'marker' | 'eraser' | 'shape' | 'text'
 
 type ToolState = {
   tool: Tool
-  lastInkTool: InkTool
+  lastDrawTool: DrawTool
   color: string
-  /** Grosor por herramienta, en píxeles del lienzo (1 px = 0.625 mm sin zoom). */
-  widths: Record<Tool, number>
+  /** En píxeles del lienzo (1 px = 0.625 mm sin zoom). */
+  widths: Record<WidthKey, number>
   /** Grip presionado: borrador temporal sin perder la herramienta elegida. */
   eraserHeld: boolean
 }
 
 const store = createStore<ToolState>({
   tool: 'pen',
-  lastInkTool: 'pen',
+  lastDrawTool: 'pen',
   color: INK_COLORS.Negro,
-  widths: { pencil: 5, pen: 10, marker: 20, eraser: 65 },
+  widths: { pencil: 5, pen: 10, marker: 20, eraser: 65, shape: 10, text: 40 },
   eraserHeld: false,
 })
 
+const widthKey = (tool: Tool): WidthKey => (isShapeTool(tool) ? 'shape' : tool)
+
 export function selectTool(tool: Tool) {
-  store.set(tool === 'eraser' ? { tool } : { tool, lastInkTool: tool })
+  store.set(tool === 'eraser' ? { tool } : { tool, lastDrawTool: tool })
 }
 
-/** Elegir un color con el borrador activo vuelve a la última herramienta de tinta. */
+/** Elegir un color con el borrador activo vuelve a la última herramienta. */
 export function selectColor(color: string) {
-  store.set({ color, tool: store.get().lastInkTool })
+  store.set({ color, tool: store.get().lastDrawTool })
 }
 
 export function holdEraser(eraserHeld: boolean) {
@@ -51,27 +54,28 @@ export function isEraserHeld() {
   return store.get().eraserHeld
 }
 
-/** Lápiz → pluma → plumón. Desde el borrador vuelve a la última tinta. */
+/** Recorre las herramientas en orden. Desde el borrador vuelve a la última usada. */
 export function cycleTool(direction: 1 | -1) {
-  const { tool, lastInkTool } = store.get()
-  if (tool === 'eraser') return selectTool(lastInkTool)
-  const next = (INK_TOOLS.indexOf(tool) + direction + INK_TOOLS.length) % INK_TOOLS.length
-  selectTool(INK_TOOLS[next])
+  const { tool, lastDrawTool } = store.get()
+  if (tool === 'eraser') return selectTool(lastDrawTool)
+  const next = (DRAW_TOOLS.indexOf(tool) + direction + DRAW_TOOLS.length) % DRAW_TOOLS.length
+  selectTool(DRAW_TOOLS[next])
 }
 
 /** Sube o baja 5 px. Devuelve `false` si ya estaba en el límite. */
 export function changeWidth(direction: 1 | -1) {
   const { widths } = store.get()
-  const { tool } = getActiveTool()
-  const width = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, widths[tool] + direction * WIDTH_STEP))
-  if (width === widths[tool]) return false
-  store.set({ widths: { ...widths, [tool]: width } })
+  const key = widthKey(getActiveTool().tool)
+  const min = key === 'text' ? MIN_TEXT_SIZE : MIN_WIDTH
+  const width = Math.min(MAX_WIDTH, Math.max(min, widths[key] + direction * WIDTH_STEP))
+  if (width === widths[key]) return false
+  store.set({ widths: { ...widths, [key]: width } })
   return true
 }
 
-function resolve({ tool, eraserHeld, color, widths }: ToolState) {
+function resolve({ tool, eraserHeld, color, widths }: ToolState): ActiveTool {
   const active: Tool = eraserHeld ? 'eraser' : tool
-  return { tool: active, color, width: widths[active] }
+  return { tool: active, color, width: widths[widthKey(active)] }
 }
 
 export function getActiveTool() {
@@ -80,8 +84,4 @@ export function getActiveTool() {
 
 export function useActiveTool() {
   return resolve(store.use())
-}
-
-export function getBrush({ tool, color, width } = getActiveTool()): Brush {
-  return { color: tool === 'eraser' ? null : color, width }
 }

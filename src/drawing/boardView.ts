@@ -39,6 +39,12 @@ export function toSketchUv(uv: Uv): Uv {
   return { x: origin.x + uv.x / zoom, y: origin.y + uv.y / zoom }
 }
 
+/** Inversa de `toSketchUv`. */
+export function toSurfaceUv(uv: Uv): Uv {
+  const { zoom } = store.get()
+  return { x: (uv.x - origin.x) * zoom, y: (uv.y - origin.y) * zoom }
+}
+
 /** Cambia un nivel. Devuelve `false` si no hay más zoom o se está dibujando. */
 export function stepZoom(direction: 1 | -1) {
   const next = ZOOM_LEVELS[ZOOM_LEVELS.indexOf(store.get().zoom) + direction]

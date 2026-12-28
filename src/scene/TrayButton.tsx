@@ -1,24 +1,27 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MathUtils, type Group } from 'three'
+import type { ShapeKind } from '../drawing/shapes'
 import { getInputSource, pulse } from '../lib/haptics'
 import { createLabelTexture } from './canvasTextures'
 import { BUTTON, COLORS } from './spatialTokens'
 
 type TrayButtonProps = {
   x: number
+  y: number
   label: string
   /** Si se indica, el botón es una muestra de color sin texto. */
   swatch?: string
+  icon?: ShapeKind
   selected: boolean
   onPress?: () => void
 }
 
-export function TrayButton({ x, label, swatch, selected, onPress }: TrayButtonProps) {
+export function TrayButton({ x, y, label, swatch, icon, selected, onPress }: TrayButtonProps) {
   const visual = useRef<Group>(null)
   const progress = useRef(0)
   const [hovered, setHovered] = useState(false)
-  const texture = useMemo(() => (swatch ? null : createLabelTexture(label)), [label, swatch])
+  const texture = useMemo(() => (swatch ? null : createLabelTexture(label, icon)), [label, swatch, icon])
   useEffect(() => () => texture?.dispose(), [texture])
 
   useFrame((_, delta) => {
@@ -45,7 +48,7 @@ export function TrayButton({ x, label, swatch, selected, onPress }: TrayButtonPr
   }
 
   return (
-    <group name={`button-${label}`} position={[x, 0, 0.006]}>
+    <group name={`button-${label}`} position={[x, y, 0.006]}>
       {/* Zona de contacto fija: si creciera con el hover, parpadearía en el borde. */}
       <mesh
         pointerEventsType={{ deny: 'grab' }}

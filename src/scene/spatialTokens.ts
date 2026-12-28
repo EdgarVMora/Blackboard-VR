@@ -2,7 +2,8 @@
 
 const BOARD_WIDTH = 1.2
 const BOARD_HEIGHT = 0.75
-const TRAY_HEIGHT = 0.14
+/** Dos filas de botones de 6 cm con aire alrededor. */
+const TRAY_HEIGHT = 0.2
 const TRAY_TILT = (25 * Math.PI) / 180
 const TRAY_GAP = 0.1
 
@@ -24,6 +25,8 @@ export const BOARD = {
 export const TRAY = {
   width: 0.9,
   height: TRAY_HEIGHT,
+  /** Los grupos de cada fila se reparten en este ancho. */
+  contentWidth: 0.85,
   tilt: TRAY_TILT,
   /** Centro de la bandeja: su borde superior queda TRAY_GAP bajo el lienzo. */
   y: -BOARD_HEIGHT / 2 - TRAY_GAP - (TRAY_HEIGHT / 2) * Math.cos(TRAY_TILT),
@@ -46,11 +49,22 @@ export const STATUS = {
   y: -BOARD_HEIGHT / 2 - TRAY_GAP / 2,
 } as const
 
+/** Mientras se escribe, sustituye a la bandeja y a la agarradera. */
+const KEY_PITCH = 0.066
+const KEYBOARD_HEIGHT = KEY_PITCH * 5 + 0.02
+export const KEYBOARD = {
+  /** De centro a centro de tecla: 6 cm de tecla más la separación. */
+  pitch: KEY_PITCH,
+  gap: 0.006,
+  width: KEY_PITCH * 10 + 0.02,
+  height: KEYBOARD_HEIGHT,
+  y: -BOARD_HEIGHT / 2 - 0.02 - (KEYBOARD_HEIGHT / 2) * Math.cos(TRAY_TILT),
+} as const
+
 export const BUTTON = {
   size: 0.06,
   gap: 0.012,
-  /** Separación extra que aísla las acciones difíciles de revertir. */
-  groupGap: 0.035,
+  rowGap: 0.02,
   hoverScale: 1.08,
   hoverSeconds: 0.18,
 } as const
@@ -65,5 +79,7 @@ export const COLORS = {
   handle: '#8A93A0',
   label: '#1F2328',
   selected: '#1D6FE0',
+  note: '#FFF0B8',
+  noteBorder: '#D9C98A',
   backdrop: '#121418',
 } as const

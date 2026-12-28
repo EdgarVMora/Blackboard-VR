@@ -16,24 +16,26 @@ Aplicación ligera de Realidad Mixta (MR) en WebXR para Meta Quest 3S que permit
 ## Arquitectura Espacial y Spatial Tokens (unidades en metros)
 - **Zona Media (Lienzo principal):** Posición `[0, 1.35, -1.25]` en escritorio; en MR la altura se ajusta al entrar a `-10°` de los ojos, para usarla de pie o sentado, tamaño `1.20 m × 0.75 m` (ratio 16:10). Respaldado por un `<canvas>` HTML5 offscreen de `1920 × 1200 px` proyectado como `CanvasTexture`.
   - Paleta confortable: fondo papel suave `#F2F2EE` con puntos `#B9BDC2` cada 3 cm, estilo pizarra de Canva (elegido tras probarlo en el visor). Las tintas deben contrastar con el papel. Nunca blanco puro `#FFFFFF`.
-- **Zona Cercana (Bandeja de herramientas):** Flota `0.10 m` debajo del borde inferior del lienzo, inclinada `25°` hacia el usuario, tamaño `0.90 m × 0.14 m`.
+- **Zona Cercana (Bandeja de herramientas):** Flota `0.10 m` debajo del borde inferior del lienzo, inclinada `25°` hacia el usuario, tamaño `0.90 m × 0.20 m`, en dos filas: arriba las herramientas, abajo colores y acciones.
   - Tamaño mínimo de botones: `0.06 m × 0.06 m`.
   - Separar **Guardar en Supabase** y **Limpiar** en el extremo derecho para evitar clics accidentales.
-- **Grab Handle:** Barra de `0.30 m × 0.03 m` debajo del marco para arrastrar/reposicionar el pizarrón completo sin rayar el lienzo.
+- **Grab Handle:** Barra de `0.30 m × 0.03 m` debajo del marco para arrastrar/reposicionar el pizarrón completo sin rayar el lienzo. El teclado de notas tiene la suya; su lugar se recuerda respecto a la pizarra.
 - **Microinteracciones:** Hover en `150–200 ms` (escala `1.0 → 1.08`), pulso háptico corto (`15 ms`) al hacer hover en UI.
 
 ## Mapa de Controles (Meta Quest Touch Plus)
-**Mano derecha**
+El usuario es **zurdo**: la mano que dibuja es la izquierda por defecto. El botón **Zurdo / Diestro** de la bandeja lo cambia y se recuerda. Nunca escribir `left` o `right` fijos en el código: usar `src/lib/handedness.ts`.
+
+**Mano que dibuja** (izquierda si es zurdo)
 - **Trigger:** Dibujar sobre el lienzo / Clic en UI.
 - **Grip:** Borra mientras se mantiene presionado, sin usar el gatillo; al soltar regresa a la herramienta activa.
 - **Grip sobre Grab Handle:** Mover y rotar el pizarrón (nunca se ladea). Con el joystick arriba / abajo se aleja / acerca. Su lugar se recuerda respecto a la cabeza del usuario.
-- **Joystick Izquierda / Derecha:** Ciclar herramienta (`pencil` → `pen` → `marker`), un cambio por movimiento.
-- **Joystick Arriba / Abajo:** Grosor ±5 px (de 5 a 100, por herramienta); se repite al mantenerlo.
-- **Botón A:** Deshacer.
-- **Botón B:** Alternar Passthrough ↔ fondo oscuro de concentración.
+- **Joystick Izquierda / Derecha:** Ciclar herramienta en el orden de la bandeja (`pencil` → `pen` → `marker` → figuras → `text`), un cambio por movimiento.
+- **Joystick Arriba / Abajo:** Grosor ±5 px (de 5 a 100, por herramienta; las figuras lo comparten) o tamaño de letra (de 25 a 100); se repite al mantenerlo.
+- **Botón de abajo (X / A):** Deshacer.
+- **Botón de arriba (Y / B):** Alternar Passthrough ↔ fondo oscuro de concentración.
 
-**Mano izquierda**
-- **Botón Y / X:** Acercar / alejar el zoom del lienzo (100, 150, 200, 300 %) hacia donde apunta el rayo.
+**La otra mano**
+- **Botón de arriba / abajo:** Acercar / alejar el zoom del lienzo (100, 150, 200, 300 %) hacia donde apunta el rayo.
 - **Joystick:** Desplazar el lienzo cuando hay zoom.
 
 El zoom solo cambia la parte visible de la textura: no redibuja y el PNG siempre se guarda completo.
@@ -49,6 +51,14 @@ El zoom solo cambia la parte visible de la textura: no redibuja y el PNG siempre
 - El borrador repinta el papel con sus puntos (patrón), así basta un solo lienzo opaco.
 - **Limpiar** es una operación más del historial: se puede deshacer.
 - Subir la textura a la GPU como máximo una vez por frame y solo si cambió.
+
+## Figuras y texto
+- **Figuras** (línea, flecha, rectángulo, círculo): se arrastran de extremo a extremo y se ajustan a media celda de la cuadrícula (24 px = 1.5 cm). La vista previa no toca la tinta hasta soltar.
+- **Texto:** un toque crea una nota; tocar una nota existente la edita (borrar todo su texto la quita); arrastrarla la mueve; empezar a borrar sobre ella la quita. Todo se puede deshacer.
+- Las notas son objetos sobre la tinta, no píxeles. Tiñen el papel (`multiply`) para no tapar lo dibujado.
+- Se escribe con un **teclado propio** (`NoteKeyboard.tsx`), que sustituye a la bandeja mientras se edita. No usar el del sistema: medido en el visor (navegador v158), dentro de MR sus teclas llegan como `Unidentified` y sin texto, aunque la guía de Meta diga lo contrario.
+- Al escribir, el botón de deshacer quita la última letra.
+- Tres capas: `base` (tinta fija), `ink` (tinta actual) y `view` (tinta + notas; es la que se ve y se exporta). Actualizar solo la zona que cambió.
 
 ## Persistencia (Supabase)
 - Variables de entorno en `.env.local` (nunca commitear): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.

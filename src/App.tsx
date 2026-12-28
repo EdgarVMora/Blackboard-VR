@@ -1,6 +1,7 @@
 import { Canvas } from '@react-three/fiber'
 import { XR } from '@react-three/xr'
 import { useEffect } from 'react'
+import { handlePhysicalKey } from './drawing/noteWriter'
 import { sketch } from './drawing/sketch'
 import { EnterMR } from './EnterMR'
 import { xrStore } from './lib/xrStore'
@@ -8,10 +9,12 @@ import { BOARD } from './scene/spatialTokens'
 import { FocusBackdrop } from './scene/FocusBackdrop'
 import { Whiteboard } from './scene/Whiteboard'
 
-function useUndoShortcut() {
+function useKeyboardShortcuts() {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
+      if (handlePhysicalKey(event)) return event.preventDefault()
       if (!(event.metaKey || event.ctrlKey) || event.shiftKey || event.key !== 'z') return
+      if (event.target instanceof HTMLInputElement) return
       event.preventDefault()
       sketch.undo()
     }
@@ -21,7 +24,7 @@ function useUndoShortcut() {
 }
 
 export function App() {
-  useUndoShortcut()
+  useKeyboardShortcuts()
 
   return (
     <>

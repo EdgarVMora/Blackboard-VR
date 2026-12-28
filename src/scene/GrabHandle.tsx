@@ -1,22 +1,43 @@
 import type { ThreeEvent } from '@react-three/fiber'
-import { useState, type RefObject } from 'react'
+import { useEffect, useState, type RefObject } from 'react'
+import type { Object3D } from 'three'
+import { getDrawingHand } from '../lib/handedness'
 import { getInputSource, pulse } from '../lib/haptics'
 import { COLORS, HANDLE } from './spatialTokens'
 
-/** Barra para mover la pizarra con el grip derecho. */
-export function GrabHandle({ hoveredRef }: { hoveredRef: RefObject<boolean> }) {
+/** Objeto cuya barra se está apuntando: es el que se mueve al apretar el grip. */
+export type GrabTarget = RefObject<Object3D | null>
+
+/** Barra para mover la pizarra o el teclado con el grip de la mano que dibuja. */
+export function GrabHandle({
+  y,
+  target,
+  grabTargetRef,
+}: {
+  y: number
+  target: RefObject<Object3D | null>
+  grabTargetRef: GrabTarget
+}) {
   const [hovered, setHovered] = useState(false)
 
   const setHover = (event: ThreeEvent<PointerEvent>, value: boolean) => {
     const source = getInputSource(event)
-    if (source?.handedness !== 'right') return
-    hoveredRef.current = value
+    if (source?.handedness !== getDrawingHand()) return
+    grabTargetRef.current = value ? target.current : null
     setHovered(value)
     if (value) pulse(source)
   }
 
+  // Si la barra desaparece mientras se apunta, no debe quedar seleccionada.
+  useEffect(
+    () => () => {
+      grabTargetRef.current = null
+    },
+    [grabTargetRef],
+  )
+
   return (
-    <group name="grab-handle" position={[0, HANDLE.y, 0]}>
+    <group name="grab-handle" position={[0, y, 0]}>
       {/* La zona sensible es más alta que la barra: 3 cm son difíciles de apuntar. */}
       <mesh
         pointerEventsType={{ deny: 'grab' }}

@@ -1,6 +1,5 @@
 import { createXRStore } from '@react-three/xr'
 import { ToolController } from '../scene/ToolController'
-import { CONTROLLER_OPTIONS } from './controllerOptions'
 import { hideUnusableWebXR } from './emulatorSupport'
 
 const MAX_FRAME_RATE = 90
@@ -18,7 +17,7 @@ export const xrStore = createXRStore({
   emulate: import.meta.env.DEV ? 'metaQuest3' : false,
   offerSession: false,
   frameRate: pickFrameRate,
-  controller: { left: CONTROLLER_OPTIONS, right: ToolController },
+  controller: ToolController,
   // Descripción de los botones servida por la propia app, sin servidores externos.
   baseAssetPath: new URL('/assets/controllers/', window.location.href).href,
   defaultControllerProfileId: 'meta-quest-touch-plus',

@@ -1,11 +1,8 @@
+import type { ShapeKind } from '../drawing/shapes'
 import { sketch } from '../drawing/sketch'
-import {
-  INK_COLORS,
-  selectColor,
-  selectTool,
-  useActiveTool,
-  type Tool,
-} from '../drawing/toolStore'
+import type { Tool } from '../drawing/tools'
+import { INK_COLORS, selectColor, selectTool, useActiveTool } from '../drawing/toolStore'
+import { toggleDrawingHand, useDrawingHand, type Hand } from '../lib/handedness'
 import { BUTTON, COLORS, TRAY } from './spatialTokens'
 import { TrayButton } from './TrayButton'
 
@@ -13,6 +10,7 @@ type ButtonSpec = {
   label: string
   tool?: Tool
   swatch?: string
+  icon?: ShapeKind
   /** Sin acción, el botón se muestra desactivado. */
   onPress?: () => void
 }
@@ -23,51 +21,76 @@ const toolButton = (label: string, tool: Tool): ButtonSpec => ({
   onPress: () => selectTool(tool),
 })
 
-/** Grupos de izquierda a derecha. Limpiar y Guardar quedan aislados al final. */
-const GROUPS: ButtonSpec[][] = [
+const shapeButton = (label: string, icon: ShapeKind): ButtonSpec => ({
+  ...toolButton(label, icon),
+  icon,
+})
+
+/** Arriba, con qué se dibuja; abajo, colores y acciones. Limpiar y Guardar van aislados. */
+const getRows = (hand: Hand): ButtonSpec[][][] => [
   [
-    toolButton('Lápiz', 'pencil'),
-    toolButton('Pluma', 'pen'),
-    toolButton('Plumón', 'marker'),
-    toolButton('Borrador', 'eraser'),
+    [
+      toolButton('Lápiz', 'pencil'),
+      toolButton('Pluma', 'pen'),
+      toolButton('Plumón', 'marker'),
+      toolButton('Borrador', 'eraser'),
+    ],
+    [
+      shapeButton('Línea', 'line'),
+      shapeButton('Flecha', 'arrow'),
+      shapeButton('Rectángulo', 'rectangle'),
+      shapeButton('Círculo', 'ellipse'),
+    ],
+    [toolButton('Texto', 'text')],
   ],
-  Object.entries(INK_COLORS).map(([label, swatch]) => ({
-    label,
-    swatch,
-    onPress: () => selectColor(swatch),
-  })),
-  [{ label: 'Deshacer', onPress: () => sketch.undo() }],
-  // Guardar se conecta en el Hito 4.
-  [{ label: 'Limpiar', onPress: sketch.clear }, { label: 'Guardar' }],
+  [
+    Object.entries(INK_COLORS).map(([label, swatch]) => ({
+      label,
+      swatch,
+      onPress: () => selectColor(swatch),
+    })),
+    [
+      { label: 'Deshacer', onPress: () => sketch.undo() },
+      { label: hand === 'left' ? 'Zurdo' : 'Diestro', onPress: toggleDrawingHand },
+    ],
+    // Guardar se conecta en el Hito 4.
+    [{ label: 'Limpiar', onPress: sketch.clear }, { label: 'Guardar' }],
+  ],
 ]
 
-function layout(groups: ButtonSpec[][]) {
-  let cursor = 0
-  const placed = groups.flatMap((group, groupIndex) =>
-    group.map((spec, index) => {
-      if (index > 0) cursor += BUTTON.gap
-      else if (groupIndex > 0) cursor += BUTTON.groupGap
-      const x = cursor + BUTTON.size / 2
-      cursor += BUTTON.size
-      return { ...spec, x }
-    }),
-  )
-  return placed.map((button) => ({ ...button, x: button.x - cursor / 2 }))
+/** Reparte los grupos a lo ancho de la bandeja, con el mismo espacio entre ellos. */
+function layoutRow(groups: ButtonSpec[][], y: number) {
+  const groupWidth = (group: ButtonSpec[]) =>
+    group.length * BUTTON.size + (group.length - 1) * BUTTON.gap
+  const used = groups.reduce((total, group) => total + groupWidth(group), 0)
+  const groupGap = (TRAY.contentWidth - used) / (groups.length - 1)
+  let left = -TRAY.contentWidth / 2
+  return groups.flatMap((group) => {
+    const start = left + BUTTON.size / 2
+    left += groupWidth(group) + groupGap
+    return group.map((spec, i) => ({ ...spec, x: start + i * (BUTTON.size + BUTTON.gap), y }))
+  })
 }
 
-const BUTTONS = layout(GROUPS)
+const ROW_Y = (BUTTON.size + BUTTON.rowGap) / 2
+
+const layout = (hand: Hand) =>
+  getRows(hand).flatMap((groups, row) => layoutRow(groups, row === 0 ? ROW_Y : -ROW_Y))
+
+const BUTTONS = { left: layout('left'), right: layout('right') }
 
 export function ToolTray() {
   const { tool, color } = useActiveTool()
+  const hand = useDrawingHand()
   return (
     <group name="tool-tray" position={[0, TRAY.y, TRAY.z]} rotation-x={-TRAY.tilt}>
       <mesh>
         <planeGeometry args={[TRAY.width, TRAY.height]} />
         <meshBasicMaterial color={COLORS.tray} />
       </mesh>
-      {BUTTONS.map(({ tool: buttonTool, ...button }) => (
+      {BUTTONS[hand].map(({ tool: buttonTool, ...button }) => (
         <TrayButton
-          key={button.label}
+          key={`${button.x},${button.y}`}
           {...button}
           selected={buttonTool ? buttonTool === tool : button.swatch === color}
         />

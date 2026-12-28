@@ -4,8 +4,11 @@ import { useEffect, useRef } from 'react'
 import type { Group } from 'three'
 import type { Point } from '../drawing/pointFilter'
 import { sketch } from '../drawing/sketch'
-import { setZoomFocus, stepZoom, toSketchUv, useZoom } from '../drawing/boardView'
-import { getBrush, isEraserHeld, useActiveTool } from '../drawing/toolStore'
+import { setZoomFocus, stepZoom, toSketchUv, toSurfaceUv, useZoom } from '../drawing/boardView'
+import { snapToGrid } from '../drawing/shapes'
+import { isShapeTool } from '../drawing/tools'
+import { getActiveTool, isEraserHeld, useActiveTool } from '../drawing/toolStore'
+import { getDrawingHand } from '../lib/handedness'
 import { getInputSource } from '../lib/haptics'
 import { BOARD, COLORS } from './spatialTokens'
 
@@ -16,6 +19,14 @@ function toCanvasPoint(event: ThreeEvent<PointerEvent>): Point | null {
   if (!event.uv) return null
   const { x, y } = toSketchUv(event.uv)
   return { x: x * BOARD.textureWidth, y: (1 - y) * BOARD.textureHeight }
+}
+
+/** Con las figuras, la retícula marca el punto de la cuadrícula donde caerán. */
+function reticleUv(event: ThreeEvent<PointerEvent>) {
+  const point = toCanvasPoint(event)
+  if (!point || !isShapeTool(getActiveTool().tool)) return event.uv
+  const { x, y } = snapToGrid(point)
+  return toSurfaceUv({ x: x / BOARD.textureWidth, y: 1 - y / BOARD.textureHeight })
 }
 
 export function BoardSurface() {
@@ -32,9 +43,14 @@ export function BoardSurface() {
   // Cierra el trazo en curso al abrir el menú del Quest o salir de MR.
   useEffect(() => finish, [visibility])
 
-  const moveReticle = ({ uv }: ThreeEvent<PointerEvent>) => {
-    if (!reticle.current || !uv) return
-    setZoomFocus(uv)
+  // Al salir de MR no queda una nota a medio escribir.
+  const inSession = useXR((state) => state.session != null)
+  useEffect(() => sketch.endNote, [inSession])
+
+  const moveReticle = (event: ThreeEvent<PointerEvent>) => {
+    const uv = reticleUv(event)
+    if (!reticle.current || !uv || !event.uv) return
+    setZoomFocus(event.uv)
     reticle.current.visible = true
     reticle.current.position.x = (uv.x - 0.5) * BOARD.width
     reticle.current.position.y = (uv.y - 0.5) * BOARD.height
@@ -42,7 +58,7 @@ export function BoardSurface() {
 
   const begin = (event: ThreeEvent<PointerEvent>, point: Point) => {
     drawingPointer.current = event.pointerId
-    sketch.begin(point, getBrush(), performance.now())
+    sketch.begin(point, getActiveTool(), performance.now())
   }
 
   /** Los controles también pueden cerrar el trazo (grip, deshacer, mover la pizarra). */
@@ -58,6 +74,8 @@ export function BoardSurface() {
     if (!point || event.button !== 0 || getOwner() !== null) return
     event.stopPropagation()
     moveReticle(event)
+    // Mientras se escribe, tocar la pizarra solo termina la nota.
+    if (sketch.isWriting()) return sketch.endNote()
     // Con el grip apretado borra `onPointerMove`; el gatillo no interviene.
     if (!isEraserHeld()) begin(event, point)
   }
@@ -67,10 +85,16 @@ export function BoardSurface() {
     if (!point || isOtherPointer(event)) return
     moveReticle(event)
     if (getOwner() !== null) sketch.extend(point, performance.now())
-    else if (isEraserHeld() && getInputSource(event)?.handedness === 'right') begin(event, point)
+    else if (isEraserHeld() && getInputSource(event)?.handedness === getDrawingHand()) begin(event, point)
   }
 
-  const onPointerEnd = (event: ThreeEvent<PointerEvent>) => {
+  const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
+    if (isOtherPointer(event) || isEraserHeld()) return
+    drawingPointer.current = null
+    sketch.release()
+  }
+
+  const onPointerCancel = (event: ThreeEvent<PointerEvent>) => {
     if (!isOtherPointer(event) && !isEraserHeld()) finish()
   }
 
@@ -89,8 +113,8 @@ export function BoardSurface() {
         pointerEventsType={{ deny: 'grab' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
-        onPointerUp={onPointerEnd}
-        onPointerCancel={onPointerEnd}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerCancel}
         onPointerLeave={onPointerLeave}
         onWheel={(event) => stepZoom(event.deltaY < 0 ? 1 : -1)}
       >
@@ -104,10 +128,19 @@ export function BoardSurface() {
   )
 }
 
-/** Círculo con el color y el grosor real del próximo trazo. */
+/** Color y tamaño real del próximo trazo; con el texto, la altura de la letra. */
 function Reticle() {
-  const { color, width } = getBrush(useActiveTool())
+  const { tool, color: ink, width } = useActiveTool()
   const radius = (width / 2) * METERS_PER_PX * useZoom()
+  if (tool === 'text') {
+    return (
+      <mesh raycast={() => null}>
+        <planeGeometry args={[RING_THICKNESS * 2, radius * 2]} />
+        <meshBasicMaterial color={ink} />
+      </mesh>
+    )
+  }
+  const color = tool === 'eraser' ? null : ink
   return (
     <>
       {color && (
