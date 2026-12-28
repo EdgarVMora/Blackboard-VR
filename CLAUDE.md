@@ -61,13 +61,17 @@ El zoom solo cambia la parte visible de la textura: no redibuja y el PNG siempre
 - Tres capas: `base` (tinta fija), `ink` (tinta actual) y `view` (tinta + notas; es la que se ve y se exporta). Actualizar solo la zona que cambió.
 
 ## Persistencia (Supabase)
-- Variables de entorno en `.env.local` (nunca commitear): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`.
-- Todo lo que empieza con `VITE_` queda **público** dentro de la app. Nunca poner ahí la clave `service_role` / secreta.
+- Variables de entorno en `.env.local` (nunca commitear): `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`.
+- Todo lo que empieza con `VITE_` queda **público** dentro de la app. Solo va la clave `sb_publishable_…`; nunca la `sb_secret_…` ni `service_role`.
+- **Un solo usuario:** entrar con correo y contraseña, con el registro de usuarios nuevos desactivado en Supabase.
 - **RLS obligatorio** en la tabla `sketches` y políticas en el bucket antes de la primera subida. La clave pública no protege nada por sí sola.
 - Bucket `sketches` **privado**. Guardar en la tabla la ruta (`image_path`), no una URL pública; generar URLs firmadas y temporales para los agentes.
 - Exportar con `<canvas>.toBlob('image/png')`, subir el archivo y crear el registro (`id`, `created_at`, `image_path`, `title`).
 - Si el archivo sube pero el registro falla, tratarlo como error y conservar la copia local.
-- **Fallback offline:** Si falla la subida, guardar copia local en `IndexedDB` o disparar descarga para no perder el boceto.
+- **Primero local, luego la nube:** cada boceto se guarda en `IndexedDB` y se borra de ahí solo cuando imagen y ficha ya están en Supabase. Lo pendiente se reintenta al iniciar sesión, al volver la conexión y al reabrir la app.
+- Repetir una subida nunca duplica: el `id` se crea en el visor y la ruta es `<user_id>/<id>.png`.
+- Los cambios de base de datos van en `supabase/migrations/`, nunca a mano sin dejar el archivo.
+- Las pruebas automáticas usan un Supabase simulado, no el proyecto real.
 
 ## Verificación antes de dar un hito por terminado
 1. `pnpm build`, `pnpm lint` y `pnpm audit` (sin `high` ni `critical`).

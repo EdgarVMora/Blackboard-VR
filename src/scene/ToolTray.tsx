@@ -3,6 +3,7 @@ import { sketch } from '../drawing/sketch'
 import type { Tool } from '../drawing/tools'
 import { INK_COLORS, selectColor, selectTool, useActiveTool } from '../drawing/toolStore'
 import { toggleDrawingHand, useDrawingHand, type Hand } from '../lib/handedness'
+import { saveSketch } from '../saving/saveSketch'
 import { BUTTON, COLORS, TRAY } from './spatialTokens'
 import { TrayButton } from './TrayButton'
 
@@ -53,8 +54,7 @@ const getRows = (hand: Hand): ButtonSpec[][][] => [
       { label: 'Deshacer', onPress: () => sketch.undo() },
       { label: hand === 'left' ? 'Zurdo' : 'Diestro', onPress: toggleDrawingHand },
     ],
-    // Guardar se conecta en el Hito 4.
-    [{ label: 'Limpiar', onPress: sketch.clear }, { label: 'Guardar' }],
+    [{ label: 'Limpiar', onPress: sketch.clear }, { label: 'Guardar', onPress: saveSketch }],
   ],
 ]
 

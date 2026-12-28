@@ -3,6 +3,7 @@ import { XR } from '@react-three/xr'
 import { useEffect } from 'react'
 import { handlePhysicalKey } from './drawing/noteWriter'
 import { sketch } from './drawing/sketch'
+import { Account } from './Account'
 import { EnterMR } from './EnterMR'
 import { xrStore } from './lib/xrStore'
 import { BOARD } from './scene/spatialTokens'
@@ -41,6 +42,7 @@ export function App() {
         </XR>
       </Canvas>
       <EnterMR />
+      <Account />
     </>
   )
 }

@@ -26,6 +26,14 @@ pnpm dev
 
 Después abre `https://localhost:5173` en el visor.
 
+## Guardar en Supabase
+
+1. Copia `.env.example` a `.env.local` y complétalo con la URL y la clave `sb_publishable_…`.
+2. Ejecuta `supabase/migrations/20261227000000_sketches.sql` en el SQL Editor del proyecto.
+3. En la página de la app, inicia sesión antes de entrar a MR. La sesión se recuerda.
+
+Sin sesión o sin internet, los bocetos quedan en el visor y se suben después.
+
 ## Regenerar los modelos 3D
 
 ```bash

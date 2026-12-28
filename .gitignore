@@ -31,3 +31,6 @@ dist-ssr
 # Python
 .venv
 __pycache__
+
+# Archivos temporales de la CLI de Supabase
+supabase/.temp
