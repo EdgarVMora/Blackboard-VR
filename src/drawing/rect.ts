@@ -14,11 +14,19 @@ export function intersects(a: Rect, b: Rect) {
 
 /** Rectángulo que envuelve los puntos, con margen. */
 export function boundsOf(points: Point[], margin: number): Rect {
-  const xs = points.map((point) => point.x)
-  const ys = points.map((point) => point.y)
-  const x = Math.min(...xs) - margin
-  const y = Math.min(...ys) - margin
-  return { x, y, width: Math.max(...xs) + margin - x, height: Math.max(...ys) + margin - y }
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const { x, y } of points) {
+    left = Math.min(left, x)
+    top = Math.min(top, y)
+    right = Math.max(right, x)
+    bottom = Math.max(bottom, y)
+  }
+  return {
+    x: left - margin,
+    y: top - margin,
+    width: right - left + margin * 2,
+    height: bottom - top + margin * 2,
+  }
 }
 
 /** Ajusta a píxeles enteros dentro del lienzo, o `null` si queda fuera. */

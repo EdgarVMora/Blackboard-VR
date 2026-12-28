@@ -9,7 +9,7 @@ import { snapToGrid } from '../drawing/shapes'
 import { isShapeTool } from '../drawing/tools'
 import { getActiveTool, isEraserHeld, useActiveTool } from '../drawing/toolStore'
 import { getDrawingHand } from '../lib/handedness'
-import { getInputSource } from '../lib/haptics'
+import { getInputSource, pulse } from '../lib/haptics'
 import { CONTACT_POINTER } from './ContactPointer'
 import { useContactSurface } from './contactSurfaces'
 import { BOARD, COLORS } from './spatialTokens'
@@ -70,7 +70,10 @@ export function BoardSurface() {
   const begin = (event: ThreeEvent<PointerEvent>, point: Point) => {
     drawingPointer.current = event.pointerId
     const cutoff = isContact(event) ? CONTACT_MIN_CUTOFF : undefined
-    sketch.begin(point, getActiveTool(), performance.now(), cutoff)
+    const tool = getActiveTool()
+    sketch.begin(point, tool, performance.now(), cutoff)
+    // Confirma con la mano que la figura o la nota quedó tomada.
+    if (tool.tool === 'move' && sketch.isHolding()) pulse(getInputSource(event), 30)
   }
 
   /** Los controles también pueden cerrar el trazo (grip, deshacer, mover la pizarra). */
@@ -151,7 +154,7 @@ export function BoardSurface() {
   )
 }
 
-/** Color y tamaño real del próximo trazo; con el texto, la altura de la letra. */
+/** Color y tamaño real del próximo trazo; con el texto, la altura de la letra; con Mover, su alcance. */
 function Reticle() {
   const { tool, color: ink, width } = useActiveTool()
   const radius = (width / 2) * METERS_PER_PX * useZoom()
@@ -163,7 +166,7 @@ function Reticle() {
       </mesh>
     )
   }
-  const color = tool === 'eraser' ? null : ink
+  const color = tool === 'eraser' || tool === 'move' ? null : ink
   return (
     <>
       {color && (

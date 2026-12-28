@@ -17,7 +17,8 @@ export function StatusLabel() {
   const { tool, width } = useActiveTool()
   const zoom = useZoom()
   const { state } = useSaveStatus()
-  const settings = `${tool === 'text' ? 'Letra' : 'Grosor'} ${width} px · Zoom ${zoom * 100} %`
+  const size = tool === 'move' ? 'Mover' : `${tool === 'text' ? 'Letra' : 'Grosor'} ${width} px`
+  const settings = `${size} · Zoom ${zoom * 100} %`
   const text = state === 'idle' ? settings : SAVE_MESSAGES[state]
   const texture = useMemo(() => createStatusTexture(text), [text])
   useEffect(() => () => texture.dispose(), [texture])

@@ -16,7 +16,7 @@ Aplicación ligera de Realidad Mixta (MR) en WebXR para Meta Quest 3S que permit
 ## Arquitectura Espacial y Spatial Tokens (unidades en metros)
 - **Zona Media (Lienzo principal):** Posición `[0, 1.35, -1.25]` en escritorio; en MR la altura se ajusta al entrar a `-10°` de los ojos, para usarla de pie o sentado, tamaño `1.20 m × 0.75 m` (ratio 16:10). Respaldado por un `<canvas>` HTML5 offscreen de `1920 × 1200 px` proyectado como `CanvasTexture`.
   - Paleta confortable: fondo papel suave `#F2F2EE` con puntos `#B9BDC2` cada 3 cm, estilo pizarra de Canva (elegido tras probarlo en el visor). Las tintas deben contrastar con el papel. Nunca blanco puro `#FFFFFF`.
-- **Zona Cercana (Bandeja de herramientas):** Flota `0.10 m` debajo del borde inferior del lienzo, inclinada `25°` hacia el usuario, tamaño `0.90 m × 0.20 m`, en dos filas: arriba las herramientas, abajo colores y acciones.
+- **Zona Cercana (Bandeja de herramientas):** Flota `0.10 m` debajo del borde inferior del lienzo, inclinada `25°` hacia el usuario, tamaño `1.10 m × 0.20 m`, en dos filas: arriba las herramientas, abajo colores y acciones.
   - Tamaño mínimo de botones: `0.06 m × 0.06 m`.
   - Separar **Guardar en Supabase** y **Limpiar** en el extremo derecho para evitar clics accidentales.
 - **Grab Handle:** Barra de `0.30 m × 0.03 m` debajo del marco para arrastrar/reposicionar el pizarrón completo sin rayar el lienzo. El teclado de notas tiene la suya; su lugar se recuerda respecto a la pizarra.
@@ -29,7 +29,7 @@ El usuario es **zurdo**: la mano que dibuja es la izquierda por defecto. El bot�
 - **Trigger:** Dibujar sobre el lienzo / Clic en UI.
 - **Grip:** Borra mientras se mantiene presionado, sin usar el gatillo; al soltar regresa a la herramienta activa.
 - **Grip sobre Grab Handle:** Mover y rotar el pizarrón (nunca se ladea). Con el joystick arriba / abajo se aleja / acerca. Su lugar se recuerda respecto a la cabeza del usuario.
-- **Joystick Izquierda / Derecha:** Ciclar herramienta en el orden de la bandeja (`pencil` → `pen` → `marker` → figuras → `text`), un cambio por movimiento.
+- **Joystick Izquierda / Derecha:** Ciclar herramienta en el orden de la bandeja (`pencil` → `pen` → `marker` → figuras → `text`), un cambio por movimiento. Borrador y Mover solo se eligen en la bandeja; desde ellos, el joystick regresa a la última herramienta.
 - **Joystick Arriba / Abajo:** Grosor ±5 px (de 5 a 100, por herramienta; las figuras lo comparten) o tamaño de letra (de 25 a 100); se repite al mantenerlo.
 - **Botón de abajo (X / A):** Deshacer.
 - **Botón de arriba (Y / B):** Alternar Passthrough ↔ fondo oscuro de concentración.
@@ -47,7 +47,8 @@ El zoom solo cambia la parte visible de la textura: no redibuja y el PNG siempre
 
 ## Historial de trazos (Hito 2)
 - Guardar los trazos como datos (puntos, color, grosor), nunca como copias del canvas: 30 copias de 1920 × 1200 ocupan ~276 MB.
-- Al superar 30 pasos, fijar el trazo más antiguo en un canvas base.
+- Al superar 30 pasos, fijar lo más antiguo en un canvas base, pero solo hasta la primera figura: las figuras y lo que va encima siguen siendo datos para poder moverlas.
+- Al deshacer o mover, repintar solo la zona afectada.
 - El borrador repinta el papel con sus puntos (patrón), así basta un solo lienzo opaco.
 - **Limpiar** es una operación más del historial: se puede deshacer.
 - Subir la textura a la GPU como máximo una vez por frame y solo si cambió.
@@ -62,6 +63,7 @@ El zoom solo cambia la parte visible de la textura: no redibuja y el PNG siempre
 
 ## Figuras y texto
 - **Figuras** (línea, flecha, rectángulo, círculo): se arrastran de extremo a extremo y se ajustan a media celda de la cuadrícula (24 px = 1.5 cm). La vista previa no toca la tinta hasta soltar.
+- **Mover:** se toma una figura por su línea (a menos de 24 px) o, si es cerrada, por dentro; también mueve notas. Avanza en pasos de media celda, queda encima de lo demás y conserva lo que se le había borrado. Los trazos a mano no se mueven.
 - **Texto:** un toque crea una nota; tocar una nota existente la edita (borrar todo su texto la quita); arrastrarla la mueve; empezar a borrar sobre ella la quita. Todo se puede deshacer.
 - Las notas son objetos sobre la tinta, no píxeles. Tiñen el papel (`multiply`) para no tapar lo dibujado.
 - Se escribe con un **teclado propio** (`NoteKeyboard.tsx`), que sustituye a la bandeja mientras se edita. No usar el del sistema: medido en el visor (navegador v158), dentro de MR sus teclas llegan como `Unidentified` y sin texto, aunque la guía de Meta diga lo contrario.

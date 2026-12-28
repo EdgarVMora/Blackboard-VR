@@ -26,10 +26,10 @@ export const BOARD = {
 } as const
 
 export const TRAY = {
-  width: 0.9,
+  width: 1.1,
   height: TRAY_HEIGHT,
   /** Los grupos de cada fila se reparten en este ancho. */
-  contentWidth: 0.85,
+  contentWidth: 1.05,
   tilt: TRAY_TILT,
   /** Centro de la bandeja: su borde superior queda TRAY_GAP bajo el lienzo. */
   y: -BOARD_HEIGHT / 2 - TRAY_GAP - (TRAY_HEIGHT / 2) * Math.cos(TRAY_TILT),

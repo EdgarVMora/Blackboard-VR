@@ -73,3 +73,14 @@ export function drawStroke(ctx: CanvasRenderingContext2D, stroke: Stroke, paper:
 export function lastSegmentBounds({ points, width }: Stroke) {
   return boundsOf(points.slice(-3), width / 2 + 2)
 }
+
+/** Si el trazo pasa por encima del punto. */
+export function strokeCovers({ points, width }: Stroke, { x, y }: Point) {
+  return points.some((end, i) => {
+    const start = points[Math.max(0, i - 1)]
+    const [dx, dy] = [end.x - start.x, end.y - start.y]
+    const along = ((x - start.x) * dx + (y - start.y) * dy) / (dx * dx + dy * dy || 1)
+    const t = Math.min(1, Math.max(0, along))
+    return Math.hypot(start.x + dx * t - x, start.y + dy * t - y) <= width / 2
+  })
+}

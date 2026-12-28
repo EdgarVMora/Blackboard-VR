@@ -48,7 +48,7 @@ const getRows = (hand: Hand, reach: Reach): ButtonSpec[][][] => [
       shapeButton('Rectángulo', 'rectangle'),
       shapeButton('Círculo', 'ellipse'),
     ],
-    [toolButton('Texto', 'text')],
+    [toolButton('Texto', 'text'), toolButton('Mover', 'move')],
   ],
   [
     Object.entries(INK_COLORS).map(([label, swatch]) => ({

@@ -15,6 +15,8 @@ Funciona en el navegador del visor, sin instalar ninguna app. Ves tu habitación
 - **Dibujar tocando la pizarra.** Te acercas, la punta del plumón la toca, el control vibra y pinta.
 - **Dibujar de lejos** con un rayo y el gatillo. El cambio entre uno y otro es automático.
 - **Trazar figuras** rectas: línea, flecha, rectángulo y círculo.
+- **Mover figuras y notas** después de trazarlas.
+- **Elegir entre ocho colores.**
 - **Escribir notas** con un teclado flotante en español.
 - **Mover la pizarra**, acercarla con un botón, hacer zoom y usar un fondo oscuro para concentrarte.
 - **Guardar en la nube.** Sin internet, el boceto espera en el visor y se sube después.
@@ -111,4 +113,4 @@ python3 -m venv .venv
 
 ## Estado
 
-Proyecto personal de aprendizaje, probado en un Meta Quest 3S a unos 89 FPS de 90. Lo siguiente: dibujar con el dedo y un estudio virtual.
+Proyecto personal de aprendizaje, probado en un Meta Quest 3S a unos 89 FPS de 90. Más adelante: un estudio virtual.

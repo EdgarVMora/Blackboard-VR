@@ -33,14 +33,47 @@ export function shapeBounds({ kind, from, to, width }: Shape): Rect {
   }
 }
 
-function traceArrowHead(ctx: CanvasRenderingContext2D, { from, to, width }: Shape) {
+/** Los tres puntos de la punta de la flecha, de un lado al otro. */
+function arrowHead({ from, to, width }: Shape): Point[] {
   const angle = Math.atan2(to.y - from.y, to.x - from.x)
   const length = Math.min(headLength(width), Math.hypot(to.x - from.x, to.y - from.y))
-  const side = (turn: number) =>
-    [to.x - length * Math.cos(angle + turn), to.y - length * Math.sin(angle + turn)] as const
-  ctx.moveTo(...side(Math.PI / 6))
-  ctx.lineTo(to.x, to.y)
-  ctx.lineTo(...side(-Math.PI / 6))
+  const side = (turn: number) => ({
+    x: to.x - length * Math.cos(angle + turn),
+    y: to.y - length * Math.sin(angle + turn),
+  })
+  return [side(Math.PI / 6), to, side(-Math.PI / 6)]
+}
+
+const OUTLINE_STEP = 8
+
+/** Puntos repartidos a lo largo de la línea de la figura, para saber si se toca. */
+export function outlinePoints(shape: Shape): Point[] {
+  const { kind, from, to } = shape
+  if (kind === 'ellipse') {
+    const [radiusX, radiusY] = [(to.x - from.x) / 2, (to.y - from.y) / 2]
+    const count = Math.ceil((2 * Math.PI * Math.hypot(radiusX, radiusY)) / OUTLINE_STEP)
+    return Array.from({ length: count }, (_, i) => {
+      const angle = (i / count) * Math.PI * 2
+      return {
+        x: from.x + radiusX * (1 + Math.cos(angle)),
+        y: from.y + radiusY * (1 + Math.sin(angle)),
+      }
+    })
+  }
+  const paths = [[from, to]]
+  if (kind === 'rectangle') {
+    paths[0] = [from, { x: to.x, y: from.y }, to, { x: from.x, y: to.y }, from]
+  } else if (kind === 'arrow') paths.push(arrowHead(shape))
+  return paths.flatMap((path) =>
+    path.slice(1).flatMap((end, i) => {
+      const start = path[i]
+      const count = Math.max(1, Math.ceil(Math.hypot(end.x - start.x, end.y - start.y) / OUTLINE_STEP))
+      return Array.from({ length: count + 1 }, (_, step) => ({
+        x: start.x + ((end.x - start.x) * step) / count,
+        y: start.y + ((end.y - start.y) * step) / count,
+      }))
+    }),
+  )
 }
 
 export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape) {
@@ -60,7 +93,12 @@ export function drawShape(ctx: CanvasRenderingContext2D, shape: Shape) {
   } else {
     ctx.moveTo(from.x, from.y)
     ctx.lineTo(to.x, to.y)
-    if (kind === 'arrow') traceArrowHead(ctx, shape)
+    if (kind === 'arrow') {
+      const [left, tip, right] = arrowHead(shape)
+      ctx.moveTo(left.x, left.y)
+      ctx.lineTo(tip.x, tip.y)
+      ctx.lineTo(right.x, right.y)
+    }
   }
   ctx.stroke()
 }

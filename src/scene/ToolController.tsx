@@ -16,8 +16,8 @@ type Model = 'pencil' | 'pen' | 'marker' | 'eraser'
 
 const modelUrl = (model: Model) => `/assets/models/${model}.glb`
 
-/** Las figuras se trazan con la pluma y el texto se escribe con el lápiz. */
-function modelFor(tool: Tool): Model {
+/** Las figuras se trazan con la pluma y el texto se escribe con el lápiz. Mover no lleva herramienta. */
+function modelFor(tool: Exclude<Tool, 'move'>): Model {
   if (tool === 'text') return 'pencil'
   return isShapeTool(tool) ? 'pen' : tool
 }
@@ -55,7 +55,7 @@ export function ToolController() {
       />
       <ContactPointer onThroughChange={setThrough} nearOnly={!isDrawingHand}>
         <group name="tool-in-hand" visible={!isThrough} pointerEvents="none">
-          {isDrawingHand ? (
+          {isDrawingHand && tool !== 'move' ? (
             <Suspense fallback={null}>
               <ToolModel model={modelFor(tool)} color={color} />
             </Suspense>
