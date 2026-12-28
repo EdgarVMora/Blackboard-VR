@@ -1,6 +1,7 @@
 import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { MathUtils, type Group } from 'three'
+import { getInputSource, pulse } from '../lib/haptics'
 import { createLabelTexture } from './canvasTextures'
 import { BUTTON, COLORS } from './spatialTokens'
 
@@ -31,7 +32,9 @@ export function TrayButton({ x, label, swatch, selected, onPress }: TrayButtonPr
 
   const onPointerEnter = (event: ThreeEvent<PointerEvent>) => {
     event.stopPropagation()
-    if (onPress) setHovered(true)
+    if (!onPress) return
+    setHovered(true)
+    pulse(getInputSource(event))
   }
 
   // Responde al presionar, no al soltar: el clic de la librería ignora

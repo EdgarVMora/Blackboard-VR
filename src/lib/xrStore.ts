@@ -1,9 +1,9 @@
 import { createXRStore } from '@react-three/xr'
+import { ToolController } from '../scene/ToolController'
+import { CONTROLLER_OPTIONS } from './controllerOptions'
 import { hideUnusableWebXR } from './emulatorSupport'
 
 const MAX_FRAME_RATE = 90
-/** Azul visible tanto sobre el papel claro como sobre la habitación. */
-const POINTER_COLOR = '#1D6FE0'
 
 /** La mayor frecuencia que admite el visor sin pasar de 90 Hz. */
 function pickFrameRate(supported: ArrayLike<number>) {
@@ -18,17 +18,10 @@ export const xrStore = createXRStore({
   emulate: import.meta.env.DEV ? 'metaQuest3' : false,
   offerSession: false,
   frameRate: pickFrameRate,
-  controller: {
-    rayPointer: {
-      rayModel: { color: POINTER_COLOR, opacity: 0.8 },
-      cursorModel: {
-        color: POINTER_COLOR,
-        // Sobre el lienzo ya se ve la retícula del trazo.
-        opacity: (pointer) =>
-          pointer.getIntersection()?.object.name === 'board-surface' ? 0 : 0.8,
-      },
-    },
-  },
+  controller: { left: CONTROLLER_OPTIONS, right: ToolController },
+  // Descripción de los botones servida por la propia app, sin servidores externos.
+  baseAssetPath: new URL('/assets/controllers/', window.location.href).href,
+  defaultControllerProfileId: 'meta-quest-touch-plus',
   // Mínimo privilegio: la pizarra no necesita conocer la habitación ni las manos.
   handTracking: false,
   meshDetection: false,

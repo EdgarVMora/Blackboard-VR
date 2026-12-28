@@ -45,3 +45,15 @@ export function createLabelTexture(label: string) {
   ctx.fillText(label, 128, 128, 236)
   return toTexture(canvas)
 }
+
+export function createStatusTexture(text: string) {
+  const { canvas, ctx } = createCanvas(1024, 128)
+  ctx.fillStyle = COLORS.tray
+  ctx.fillRect(0, 0, 1024, 128)
+  ctx.fillStyle = COLORS.label
+  ctx.font = '600 68px system-ui, sans-serif'
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.fillText(text, 512, 66, 980)
+  return toTexture(canvas)
+}

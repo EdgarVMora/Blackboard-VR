@@ -5,6 +5,7 @@ import { sketch } from './drawing/sketch'
 import { EnterMR } from './EnterMR'
 import { xrStore } from './lib/xrStore'
 import { BOARD } from './scene/spatialTokens'
+import { FocusBackdrop } from './scene/FocusBackdrop'
 import { Whiteboard } from './scene/Whiteboard'
 
 function useUndoShortcut() {
@@ -32,6 +33,7 @@ export function App() {
         <XR store={xrStore}>
           {/* Solo la necesitan los controles y las herramientas; la pizarra no usa luz. */}
           <hemisphereLight args={['#ffffff', '#8a93a0', 3]} />
+          <FocusBackdrop />
           <Whiteboard />
         </XR>
       </Canvas>

@@ -130,12 +130,14 @@ function createSketch() {
     commit({ kind: 'stroke', stroke })
   }
 
+  /** Devuelve `false` si no había nada que deshacer. */
   function undo() {
     end()
-    if (!history.pop()) return
+    if (!history.pop()) return false
     view.ctx.drawImage(base.canvas, 0, 0)
     for (const operation of history) drawOperation(view.ctx, operation)
     texture.needsUpdate = true
+    return true
   }
 
   /** Limpiar es una operación más del historial: se puede deshacer. */
@@ -148,7 +150,9 @@ function createSketch() {
     texture.needsUpdate = true
   }
 
-  return { texture, canvas: view.canvas, begin, extend, end, undo, clear }
+  const isDrawing = () => active !== null
+
+  return { texture, canvas: view.canvas, isDrawing, begin, extend, end, undo, clear }
 }
 
 export const sketch = createSketch()

@@ -4,7 +4,9 @@ import { useEffect, useRef } from 'react'
 import type { Group } from 'three'
 import type { Point } from '../drawing/pointFilter'
 import { sketch } from '../drawing/sketch'
-import { getBrush, useToolState } from '../drawing/toolStore'
+import { setZoomFocus, stepZoom, toSketchUv, useZoom } from '../drawing/boardView'
+import { getBrush, isEraserHeld, useActiveTool } from '../drawing/toolStore'
+import { getInputSource } from '../lib/haptics'
 import { BOARD, COLORS } from './spatialTokens'
 
 const METERS_PER_PX = BOARD.width / BOARD.textureWidth
@@ -12,7 +14,8 @@ const RING_THICKNESS = 0.0015
 
 function toCanvasPoint(event: ThreeEvent<PointerEvent>): Point | null {
   if (!event.uv) return null
-  return { x: event.uv.x * BOARD.textureWidth, y: (1 - event.uv.y) * BOARD.textureHeight }
+  const { x, y } = toSketchUv(event.uv)
+  return { x: x * BOARD.textureWidth, y: (1 - y) * BOARD.textureHeight }
 }
 
 export function BoardSurface() {
@@ -26,42 +29,55 @@ export function BoardSurface() {
     sketch.end()
   }
 
-  // Al abrir el menú del Quest o salir de MR, el trazo en curso se cierra.
+  // Cierra el trazo en curso al abrir el menú del Quest o salir de MR.
   useEffect(() => finish, [visibility])
 
-  const moveReticle = (point: Point) => {
-    if (!reticle.current) return
+  const moveReticle = ({ uv }: ThreeEvent<PointerEvent>) => {
+    if (!reticle.current || !uv) return
+    setZoomFocus(uv)
     reticle.current.visible = true
-    reticle.current.position.x = point.x * METERS_PER_PX - BOARD.width / 2
-    reticle.current.position.y = BOARD.height / 2 - point.y * METERS_PER_PX
+    reticle.current.position.x = (uv.x - 0.5) * BOARD.width
+    reticle.current.position.y = (uv.y - 0.5) * BOARD.height
   }
 
-  const isOtherPointer = (event: ThreeEvent<PointerEvent>) =>
-    drawingPointer.current !== null && drawingPointer.current !== event.pointerId
+  const begin = (event: ThreeEvent<PointerEvent>, point: Point) => {
+    drawingPointer.current = event.pointerId
+    sketch.begin(point, getBrush(), performance.now())
+  }
+
+  /** Los controles también pueden cerrar el trazo (grip, deshacer, mover la pizarra). */
+  const getOwner = () => (sketch.isDrawing() ? drawingPointer.current : null)
+
+  const isOtherPointer = (event: ThreeEvent<PointerEvent>) => {
+    const owner = getOwner()
+    return owner !== null && owner !== event.pointerId
+  }
 
   const onPointerDown = (event: ThreeEvent<PointerEvent>) => {
     const point = toCanvasPoint(event)
-    if (!point || event.button !== 0 || drawingPointer.current !== null) return
+    if (!point || event.button !== 0 || getOwner() !== null) return
     event.stopPropagation()
-    drawingPointer.current = event.pointerId
-    moveReticle(point)
-    sketch.begin(point, getBrush(), performance.now())
+    moveReticle(event)
+    // Con el grip apretado borra `onPointerMove`; el gatillo no interviene.
+    if (!isEraserHeld()) begin(event, point)
   }
 
   const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
     const point = toCanvasPoint(event)
     if (!point || isOtherPointer(event)) return
-    moveReticle(point)
-    if (drawingPointer.current !== null) sketch.extend(point, performance.now())
+    moveReticle(event)
+    if (getOwner() !== null) sketch.extend(point, performance.now())
+    else if (isEraserHeld() && getInputSource(event)?.handedness === 'right') begin(event, point)
   }
 
   const onPointerEnd = (event: ThreeEvent<PointerEvent>) => {
-    if (!isOtherPointer(event)) finish()
+    if (!isOtherPointer(event) && !isEraserHeld()) finish()
   }
 
   const onPointerLeave = (event: ThreeEvent<PointerEvent>) => {
     if (isOtherPointer(event)) return
     finish()
+    setZoomFocus(null)
     if (reticle.current) reticle.current.visible = false
   }
 
@@ -76,6 +92,7 @@ export function BoardSurface() {
         onPointerUp={onPointerEnd}
         onPointerCancel={onPointerEnd}
         onPointerLeave={onPointerLeave}
+        onWheel={(event) => stepZoom(event.deltaY < 0 ? 1 : -1)}
       >
         <planeGeometry args={[BOARD.width, BOARD.height]} />
         <meshBasicMaterial map={sketch.texture} />
@@ -89,8 +106,8 @@ export function BoardSurface() {
 
 /** Círculo con el color y el grosor real del próximo trazo. */
 function Reticle() {
-  const { color, width } = getBrush(useToolState())
-  const radius = (width / 2) * METERS_PER_PX
+  const { color, width } = getBrush(useActiveTool())
+  const radius = (width / 2) * METERS_PER_PX * useZoom()
   return (
     <>
       {color && (

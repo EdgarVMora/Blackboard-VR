@@ -3,7 +3,7 @@ import {
   INK_COLORS,
   selectColor,
   selectTool,
-  useToolState,
+  useActiveTool,
   type Tool,
 } from '../drawing/toolStore'
 import { BUTTON, COLORS, TRAY } from './spatialTokens'
@@ -36,7 +36,7 @@ const GROUPS: ButtonSpec[][] = [
     swatch,
     onPress: () => selectColor(swatch),
   })),
-  [{ label: 'Deshacer', onPress: sketch.undo }],
+  [{ label: 'Deshacer', onPress: () => sketch.undo() }],
   // Guardar se conecta en el Hito 4.
   [{ label: 'Limpiar', onPress: sketch.clear }, { label: 'Guardar' }],
 ]
@@ -58,7 +58,7 @@ function layout(groups: ButtonSpec[][]) {
 const BUTTONS = layout(GROUPS)
 
 export function ToolTray() {
-  const { tool, color } = useToolState()
+  const { tool, color } = useActiveTool()
   return (
     <group name="tool-tray" position={[0, TRAY.y, TRAY.z]} rotation-x={-TRAY.tilt}>
       <mesh>

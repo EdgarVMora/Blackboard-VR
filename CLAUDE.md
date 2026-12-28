@@ -22,14 +22,21 @@ Aplicación ligera de Realidad Mixta (MR) en WebXR para Meta Quest 3S que permit
 - **Grab Handle:** Barra de `0.30 m × 0.03 m` debajo del marco para arrastrar/reposicionar el pizarrón completo sin rayar el lienzo.
 - **Microinteracciones:** Hover en `150–200 ms` (escala `1.0 → 1.08`), pulso háptico corto (`15 ms`) al hacer hover en UI.
 
-## Mapa de Controles (Meta Quest Touch Plus - Mano Derecha)
-- **Trigger (Gatillo índice):** Dibujar sobre el lienzo / Clic en UI.
-- **Grip (Gatillo lateral):** Borrador rápido mientras se mantiene presionado, salvo si al presionarlo el rayo está sobre el Grab Handle; al soltar regresa a la herramienta activa.
-- **Grip sobre Grab Handle:** Mover y rotar el pizarrón completo.
-- **Joystick Izquierda / Derecha:** Ciclar herramienta (`pencil` → `pen` → `marker`).
-- **Joystick Arriba / Abajo:** Ajustar grosor del trazo (visible en el puntero).
-- **Botón A:** Deshacer último trazo (`Undo`).
-- **Botón B:** Alternar Passthrough (`immersive-ar`) ↔ Fondo oscuro minimalista de concentración.
+## Mapa de Controles (Meta Quest Touch Plus)
+**Mano derecha**
+- **Trigger:** Dibujar sobre el lienzo / Clic en UI.
+- **Grip:** Borra mientras se mantiene presionado, sin usar el gatillo; al soltar regresa a la herramienta activa.
+- **Grip sobre Grab Handle:** Mover y rotar el pizarrón (nunca se ladea). Con el joystick arriba / abajo se aleja / acerca. Su lugar se recuerda respecto a la cabeza del usuario.
+- **Joystick Izquierda / Derecha:** Ciclar herramienta (`pencil` → `pen` → `marker`), un cambio por movimiento.
+- **Joystick Arriba / Abajo:** Grosor ±5 px (de 5 a 100, por herramienta); se repite al mantenerlo.
+- **Botón A:** Deshacer.
+- **Botón B:** Alternar Passthrough ↔ fondo oscuro de concentración.
+
+**Mano izquierda**
+- **Botón Y / X:** Acercar / alejar el zoom del lienzo (100, 150, 200, 300 %) hacia donde apunta el rayo.
+- **Joystick:** Desplazar el lienzo cuando hay zoom.
+
+El zoom solo cambia la parte visible de la textura: no redibuja y el PNG siempre se guarda completo.
 
 ## Reglas de Assets 3D (`public/assets/models/`)
 - Archivos: `pencil.glb`, `pen.glb`, `marker.glb`, `eraser.glb`.

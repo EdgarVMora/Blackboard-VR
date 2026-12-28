@@ -33,7 +33,16 @@ export const TRAY = {
 export const HANDLE = {
   width: 0.3,
   height: 0.03,
+  hitHeight: 0.07,
   /** A mitad del hueco entre el lienzo y la bandeja. */
+  y: -BOARD_HEIGHT / 2 - TRAY_GAP / 2,
+} as const
+
+/** Etiqueta de grosor y zoom: a la derecha de la agarradera. */
+export const STATUS = {
+  width: 0.28,
+  height: 0.035,
+  x: BOARD_WIDTH / 2 - 0.14,
   y: -BOARD_HEIGHT / 2 - TRAY_GAP / 2,
 } as const
 
@@ -56,4 +65,5 @@ export const COLORS = {
   handle: '#8A93A0',
   label: '#1F2328',
   selected: '#1D6FE0',
+  backdrop: '#121418',
 } as const
