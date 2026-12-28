@@ -52,6 +52,13 @@ El zoom solo cambia la parte visible de la textura: no redibuja y el PNG siempre
 - **Limpiar** es una operación más del historial: se puede deshacer.
 - Subir la textura a la GPU como máximo una vez por frame y solo si cambió.
 
+## Tocar la pizarra (rayo de lejos, contacto de cerca)
+- El cambio es automático y por control: a menos de `5 cm` de una superficie, la punta de la herramienta sustituye al rayo. Tocar equivale al gatillo, que de cerca no hace nada.
+- La mano puede hundirse hasta `4 cm` sin cortar el trazo; la herramienta se dibuja apoyada en la superficie. Al pasarse, el trazo termina y desaparecen la herramienta y el puntero hasta **salir por completo** hacia delante.
+- Las distancias viven en `CONTACT` (`src/scene/contactSurfaces.ts`). Todo plano que se pueda tocar se registra con `useContactSurface`.
+- En la pizarra solo pinta la mano que dibuja; la bandeja y el teclado aceptan ambas. En la bandeja, un toque pulsa un solo botón aunque se deslice.
+- De cerca, el grip borra solo donde se toca.
+
 ## Figuras y texto
 - **Figuras** (línea, flecha, rectángulo, círculo): se arrastran de extremo a extremo y se ajustan a media celda de la cuadrícula (24 px = 1.5 cm). La vista previa no toca la tinta hasta soltar.
 - **Texto:** un toque crea una nota; tocar una nota existente la edita (borrar todo su texto la quita); arrastrarla la mueve; empezar a borrar sobre ella la quita. Todo se puede deshacer.

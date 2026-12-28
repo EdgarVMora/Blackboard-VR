@@ -1,11 +1,16 @@
 import { useGLTF } from '@react-three/drei'
-import { DefaultXRController, XRSpace, useXRInputSourceStateContext } from '@react-three/xr'
-import { Suspense, useEffect } from 'react'
+import {
+  CombinedPointer,
+  DefaultXRInputSourceRayPointer,
+  useXRInputSourceStateContext,
+} from '@react-three/xr'
+import { Suspense, useEffect, useState } from 'react'
 import type { MeshStandardMaterial } from 'three'
 import { useActiveTool } from '../drawing/toolStore'
 import { isShapeTool, type Tool } from '../drawing/tools'
-import { CONTROLLER_OPTIONS } from '../lib/controllerOptions'
+import { CURSOR_MODEL, POINTER_COLOR, RAY_MODEL } from '../lib/controllerOptions'
 import { useDrawingHand } from '../lib/handedness'
+import { ContactPointer, TIP_DISTANCE } from './ContactPointer'
 
 type Model = 'pencil' | 'pen' | 'marker' | 'eraser'
 
@@ -29,26 +34,40 @@ function ToolModel({ model, color }: { model: Model; color: string }) {
 }
 
 /**
- * Muestra la herramienta activa en la mano que dibuja. El control real ya
- * se ve por el passthrough, así que no se dibuja otro encima.
+ * Lejos apunta con el rayo y cerca toca con la punta; cambia solo. Muestra la
+ * herramienta activa en la mano que dibuja. El control real ya se ve por el
+ * passthrough, así que no se dibuja otro encima.
  */
 export function ToolController() {
   const { tool, color } = useActiveTool()
   const { inputSource } = useXRInputSourceStateContext('controller')
   const isDrawingHand = inputSource.handedness === useDrawingHand()
+  /** Al atravesar una superficie desaparecen la herramienta y el puntero. */
+  const [isThrough, setThrough] = useState(false)
   return (
-    <>
-      <DefaultXRController {...CONTROLLER_OPTIONS} />
-      {isDrawingHand && (
-        <XRSpace space="target-ray-space">
-          <group name="tool-in-hand" position-z={-0.08} pointerEvents="none">
+    <CombinedPointer>
+      <DefaultXRInputSourceRayPointer
+        makeDefault
+        // Lo que está más cerca que la punta ya quedó atrás: el rayo no lo alcanza.
+        minDistance={isThrough ? Infinity : TIP_DISTANCE}
+        rayModel={!isThrough && RAY_MODEL}
+        cursorModel={CURSOR_MODEL}
+      />
+      <ContactPointer onThroughChange={setThrough} nearOnly={!isDrawingHand}>
+        <group name="tool-in-hand" visible={!isThrough} pointerEvents="none">
+          {isDrawingHand ? (
             <Suspense fallback={null}>
               <ToolModel model={modelFor(tool)} color={color} />
             </Suspense>
-          </group>
-        </XRSpace>
-      )}
-    </>
+          ) : (
+            <mesh>
+              <sphereGeometry args={[0.006, 12, 8]} />
+              <meshBasicMaterial color={POINTER_COLOR} />
+            </mesh>
+          )}
+        </group>
+      </ContactPointer>
+    </CombinedPointer>
   )
 }
 

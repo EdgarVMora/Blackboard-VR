@@ -1,7 +1,7 @@
 import type { ThreeEvent } from '@react-three/fiber'
 import { useXR } from '@react-three/xr'
 import { useEffect, useRef } from 'react'
-import type { Group } from 'three'
+import type { Group, Mesh } from 'three'
 import type { Point } from '../drawing/pointFilter'
 import { sketch } from '../drawing/sketch'
 import { setZoomFocus, stepZoom, toSketchUv, toSurfaceUv, useZoom } from '../drawing/boardView'
@@ -10,10 +10,17 @@ import { isShapeTool } from '../drawing/tools'
 import { getActiveTool, isEraserHeld, useActiveTool } from '../drawing/toolStore'
 import { getDrawingHand } from '../lib/handedness'
 import { getInputSource } from '../lib/haptics'
+import { CONTACT_POINTER } from './ContactPointer'
+import { useContactSurface } from './contactSurfaces'
 import { BOARD, COLORS } from './spatialTokens'
 
 const METERS_PER_PX = BOARD.width / BOARD.textureWidth
 const RING_THICKNESS = 0.0015
+/** Al tocar, el pulso no se amplifica con la distancia: hace falta menos suavizado. */
+const CONTACT_MIN_CUTOFF = 8
+const CONTACT_AREA = { width: BOARD.width, height: BOARD.height, drawingHandOnly: true }
+
+const isContact = (event: ThreeEvent<PointerEvent>) => (event.pointerType as string) === CONTACT_POINTER
 
 function toCanvasPoint(event: ThreeEvent<PointerEvent>): Point | null {
   if (!event.uv) return null
@@ -33,6 +40,10 @@ export function BoardSurface() {
   const reticle = useRef<Group>(null)
   /** Puntero que está dibujando; el otro control no interfiere. */
   const drawingPointer = useRef<number | null>(null)
+  /** La punta está apoyada en la pizarra. */
+  const isTouching = useRef(false)
+  const surface = useRef<Mesh>(null)
+  useContactSurface(surface, CONTACT_AREA)
   const visibility = useXR((state) => state.visibilityState)
 
   const finish = () => {
@@ -58,7 +69,8 @@ export function BoardSurface() {
 
   const begin = (event: ThreeEvent<PointerEvent>, point: Point) => {
     drawingPointer.current = event.pointerId
-    sketch.begin(point, getActiveTool(), performance.now())
+    const cutoff = isContact(event) ? CONTACT_MIN_CUTOFF : undefined
+    sketch.begin(point, getActiveTool(), performance.now(), cutoff)
   }
 
   /** Los controles también pueden cerrar el trazo (grip, deshacer, mover la pizarra). */
@@ -70,26 +82,35 @@ export function BoardSurface() {
   }
 
   const onPointerDown = (event: ThreeEvent<PointerEvent>) => {
+    if (isContact(event)) isTouching.current = true
     const point = toCanvasPoint(event)
     if (!point || event.button !== 0 || getOwner() !== null) return
     event.stopPropagation()
     moveReticle(event)
     // Mientras se escribe, tocar la pizarra solo termina la nota.
     if (sketch.isWriting()) return sketch.endNote()
-    // Con el grip apretado borra `onPointerMove`; el gatillo no interviene.
-    if (!isEraserHeld()) begin(event, point)
+    // De lejos, con el grip apretado borra `onPointerMove`; el gatillo no interviene.
+    if (isContact(event) || !isEraserHeld()) begin(event, point)
   }
+
+  /** El grip borra lo que se apunta de lejos, pero de cerca hay que tocar. */
+  const canErase = (event: ThreeEvent<PointerEvent>) =>
+    isEraserHeld() &&
+    getInputSource(event)?.handedness === getDrawingHand() &&
+    (!isContact(event) || isTouching.current)
 
   const onPointerMove = (event: ThreeEvent<PointerEvent>) => {
     const point = toCanvasPoint(event)
     if (!point || isOtherPointer(event)) return
     moveReticle(event)
     if (getOwner() !== null) sketch.extend(point, performance.now())
-    else if (isEraserHeld() && getInputSource(event)?.handedness === getDrawingHand()) begin(event, point)
+    else if (canErase(event)) begin(event, point)
   }
 
   const onPointerUp = (event: ThreeEvent<PointerEvent>) => {
-    if (isOtherPointer(event) || isEraserHeld()) return
+    if (isContact(event)) isTouching.current = false
+    else if (isEraserHeld()) return
+    if (isOtherPointer(event)) return
     drawingPointer.current = null
     sketch.release()
   }
@@ -99,6 +120,7 @@ export function BoardSurface() {
   }
 
   const onPointerLeave = (event: ThreeEvent<PointerEvent>) => {
+    if (isContact(event)) isTouching.current = false
     if (isOtherPointer(event)) return
     finish()
     setZoomFocus(null)
@@ -108,6 +130,7 @@ export function BoardSurface() {
   return (
     <>
       <mesh
+        ref={surface}
         name="board-surface"
         // El agarre cercano (grip) no debe dibujar: solo el rayo y el mouse.
         pointerEventsType={{ deny: 'grab' }}

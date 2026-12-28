@@ -103,7 +103,7 @@ export function TouchControls({
     const push = stick(state).y
     if (Math.abs(push) > STICK_OFF) {
       const length = offset.length() + push * PUSH_SPEED * delta
-      offset.setLength(MathUtils.clamp(length, MIN_DISTANCE, MAX_DISTANCE))
+      offset.setLength(MathUtils.clamp(length, Math.min(MIN_DISTANCE, offset.length()), MAX_DISTANCE))
     }
     target.compose(offset, rotation, unitScale).premultiply(ray)
     target.decompose(position, quaternion, scratchScale)

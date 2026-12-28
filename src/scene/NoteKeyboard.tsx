@@ -4,6 +4,7 @@ import type { Group } from 'three'
 import { applyCase, pressKey, startWriting, useKeyboardMode } from '../drawing/noteWriter'
 import { getInputSource, pulse } from '../lib/haptics'
 import { createKeyboardTexture } from './canvasTextures'
+import { useContactSurface } from './contactSurfaces'
 import { GrabHandle, type GrabTarget } from './GrabHandle'
 import { KEYBOARD_PAGES, type PlacedKey } from './keyboardLayout'
 import { placeKeyboard } from './keyboardPlacement'
@@ -11,6 +12,7 @@ import { COLORS, HANDLE, KEYBOARD } from './spatialTokens'
 
 const REPEAT_DELAY_MS = 450
 const REPEAT_MS = 80
+const CONTACT_AREA = { width: KEYBOARD.width, height: KEYBOARD.height }
 const isBackspace = ({ key }: PlacedKey) => 'action' in key && key.action === 'backspace'
 
 /**
@@ -27,6 +29,7 @@ export function NoteKeyboard({ grabTargetRef }: { grabTargetRef: GrabTarget }) {
   const [hovered, setHovered] = useState<Record<number, string>>({})
   const erasing = useRef<{ pointer: number; next: number } | null>(null)
 
+  useContactSurface(root, CONTACT_AREA)
   useEffect(startWriting, [])
   useLayoutEffect(() => {
     if (root.current) placeKeyboard(root.current)

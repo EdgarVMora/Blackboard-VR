@@ -1,11 +1,16 @@
+import { useMemo, useRef } from 'react'
+import type { Group } from 'three'
 import type { ShapeKind } from '../drawing/shapes'
 import { sketch } from '../drawing/sketch'
 import type { Tool } from '../drawing/tools'
 import { INK_COLORS, selectColor, selectTool, useActiveTool } from '../drawing/toolStore'
 import { toggleDrawingHand, useDrawingHand, type Hand } from '../lib/handedness'
 import { saveSketch } from '../saving/saveSketch'
+import { useContactSurface } from './contactSurfaces'
 import { BUTTON, COLORS, TRAY } from './spatialTokens'
-import { TrayButton } from './TrayButton'
+import { BUTTON_Z, TrayButton } from './TrayButton'
+
+const CONTACT_AREA = { width: TRAY.width, height: TRAY.height, z: BUTTON_Z, pressOnce: true }
 
 type ButtonSpec = {
   label: string
@@ -77,18 +82,20 @@ const ROW_Y = (BUTTON.size + BUTTON.rowGap) / 2
 const layout = (hand: Hand) =>
   getRows(hand).flatMap((groups, row) => layoutRow(groups, row === 0 ? ROW_Y : -ROW_Y))
 
-const BUTTONS = { left: layout('left'), right: layout('right') }
-
 export function ToolTray() {
   const { tool, color } = useActiveTool()
   const hand = useDrawingHand()
+  const root = useRef<Group>(null)
+  useContactSurface(root, CONTACT_AREA)
+  const buttons = useMemo(() => layout(hand), [hand])
   return (
-    <group name="tool-tray" position={[0, TRAY.y, TRAY.z]} rotation-x={-TRAY.tilt}>
-      <mesh>
+    <group ref={root} name="tool-tray" position={[0, TRAY.y, TRAY.z]} rotation-x={-TRAY.tilt}>
+      {/* Los huecos también cuentan como bandeja: el rayo no pasa a través. */}
+      <mesh pointerEventsType={{ deny: 'grab' }} onPointerMove={(event) => event.stopPropagation()}>
         <planeGeometry args={[TRAY.width, TRAY.height]} />
         <meshBasicMaterial color={COLORS.tray} />
       </mesh>
-      {BUTTONS[hand].map(({ tool: buttonTool, ...button }) => (
+      {buttons.map(({ tool: buttonTool, ...button }) => (
         <TrayButton
           key={`${button.x},${button.y}`}
           {...button}

@@ -112,15 +112,15 @@ function createSketch() {
     return [...notes.values()].reverse().find((note) => contains(noteBounds(note), point)) ?? null
   }
 
-  function beginStroke(point: Point, { tool, color, width }: ActiveTool, now: number) {
+  function beginStroke(point: Point, { tool, color, width }: ActiveTool, now: number, minCutoff?: number) {
     const stroke: Stroke = { color: tool === 'eraser' ? null : color, width, points: [point] }
-    active = { kind: 'stroke', stroke, filter: createPointFilter(point, now) }
+    active = { kind: 'stroke', stroke, filter: createPointFilter(point, now, minCutoff) }
     applyBrush(ink.ctx, stroke, paperPattern)
     drawDot(ink.ctx, stroke)
     compose(lastSegmentBounds(stroke))
   }
 
-  function begin(point: Point, tool: ActiveTool, now: number) {
+  function begin(point: Point, tool: ActiveTool, now: number, minCutoff?: number) {
     end()
     endNote()
     if (tool.tool === 'text') {
@@ -134,10 +134,10 @@ function createSketch() {
         color: tool.color,
         width: tool.width,
       }
-      active = { kind: 'shape', shape, raw: point, filter: createPointFilter(point, now) }
+      active = { kind: 'shape', shape, raw: point, filter: createPointFilter(point, now, minCutoff) }
     } else {
       const note = tool.tool === 'eraser' ? noteAt(point) : null
-      if (!note) return beginStroke(point, tool, now)
+      if (!note) return beginStroke(point, tool, now, minCutoff)
       active = { kind: 'spent' }
       setNote(note.id, null)
       commit({ kind: 'note', id: note.id, before: note, after: null })

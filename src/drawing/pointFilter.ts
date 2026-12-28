@@ -15,7 +15,7 @@ function smoothing(cutoff: number, dt: number) {
  * Filtro One Euro: suaviza mucho al ir despacio (donde se nota el temblor del
  * rayo) y casi nada al ir rápido (donde se notaría el retraso).
  */
-export function createPointFilter(start: Point, startTime: number) {
+export function createPointFilter(start: Point, startTime: number, minCutoff = MIN_CUTOFF) {
   let previous = start
   let time = startTime
   let velocity = { x: 0, y: 0 }
@@ -29,7 +29,7 @@ export function createPointFilter(start: Point, startTime: number) {
       y: velocity.y + d * ((raw.y - previous.y) / dt - velocity.y),
     }
     const speed = Math.hypot(velocity.x, velocity.y)
-    const a = smoothing(MIN_CUTOFF + SPEED_FACTOR * speed, dt)
+    const a = smoothing(minCutoff + SPEED_FACTOR * speed, dt)
     previous = {
       x: previous.x + a * (raw.x - previous.x),
       y: previous.y + a * (raw.y - previous.y),

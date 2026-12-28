@@ -6,6 +6,9 @@ import { getInputSource, pulse } from '../lib/haptics'
 import { createLabelTexture } from './canvasTextures'
 import { BUTTON, COLORS } from './spatialTokens'
 
+/** Los botones sobresalen un poco de la bandeja. */
+export const BUTTON_Z = 0.006
+
 type TrayButtonProps = {
   x: number
   y: number
@@ -48,7 +51,7 @@ export function TrayButton({ x, y, label, swatch, icon, selected, onPress }: Tra
   }
 
   return (
-    <group name={`button-${label}`} position={[x, y, 0.006]}>
+    <group name={`button-${label}`} position={[x, y, BUTTON_Z]}>
       {/* Zona de contacto fija: si creciera con el hover, parpadearía en el borde. */}
       <mesh
         pointerEventsType={{ deny: 'grab' }}
