@@ -1,7 +1,12 @@
 import { Euler, MathUtils, Quaternion, Vector3, type Object3D } from 'three'
+import { getReach, type Reach } from './boardReach'
 import { BOARD } from './spatialTokens'
 
-const STORAGE_KEY = 'pizarra-mr:placement'
+/** Cada distancia recuerda su propio lugar. */
+const STORAGE_KEYS: Record<Reach, string> = {
+  far: 'pizarra-mr:placement',
+  near: 'pizarra-mr:placement-near',
+}
 const UP = new Vector3(0, 1, 0)
 
 /**
@@ -10,12 +15,9 @@ const UP = new Vector3(0, 1, 0)
  */
 type Placement = { x: number; y: number; z: number; yaw: number; pitch: number }
 
-const DEFAULT_PLACEMENT: Placement = {
-  x: 0,
-  y: -BOARD.belowEyes,
-  z: -BOARD.distance,
-  yaw: 0,
-  pitch: 0,
+const DEFAULTS: Record<Reach, Placement> = {
+  far: { x: 0, y: -BOARD.belowEyes, z: -BOARD.distance, yaw: 0, pitch: 0 },
+  near: { x: 0, y: -BOARD.nearBelowEyes, z: -BOARD.nearDistance, yaw: 0, pitch: 0 },
 }
 
 function readHead({ transform }: XRViewerPose) {
@@ -26,12 +28,12 @@ function readHead({ transform }: XRViewerPose) {
 
 function load(): Placement {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null')
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEYS[getReach()]) ?? 'null')
     const keys = ['x', 'y', 'z', 'yaw', 'pitch'] as const
     const valid = saved && keys.every((key) => Number.isFinite(saved[key]) && Math.abs(saved[key]) < 5)
-    return valid ? saved : DEFAULT_PLACEMENT
+    return valid ? saved : DEFAULTS[getReach()]
   } catch {
-    return DEFAULT_PLACEMENT
+    return DEFAULTS[getReach()]
   }
 }
 
@@ -48,7 +50,7 @@ export function savePlacement(board: Object3D, pose: XRViewerPose) {
   const { x: pitch, y: yaw } = new Euler().setFromQuaternion(board.quaternion, 'YXZ')
   const relativeYaw = MathUtils.euclideanModulo(yaw - head.yaw + Math.PI, 2 * Math.PI) - Math.PI
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ x, y, z, yaw: relativeYaw, pitch }))
+    localStorage.setItem(STORAGE_KEYS[getReach()], JSON.stringify({ x, y, z, yaw: relativeYaw, pitch }))
   } catch {
     // Sin almacenamiento disponible, la pizarra solo no recordará su lugar.
   }

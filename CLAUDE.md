@@ -58,6 +58,7 @@ El zoom solo cambia la parte visible de la textura: no redibuja y el PNG siempre
 - Las distancias viven en `CONTACT` (`src/scene/contactSurfaces.ts`). Todo plano que se pueda tocar se registra con `useContactSurface`.
 - En la pizarra solo pinta la mano que dibuja; la bandeja y el teclado aceptan ambas. En la bandeja, un toque pulsa un solo botón aunque se deslice.
 - De cerca, el grip borra solo donde se toca.
+- **Acercar / Alejar** (`boardReach.ts`) trae la pizarra a `0.5 m` y la regresa a donde estaba. Cada distancia recuerda su propio lugar.
 
 ## Figuras y texto
 - **Figuras** (línea, flecha, rectángulo, círculo): se arrastran de extremo a extremo y se ajustan a media celda de la cuadrícula (24 px = 1.5 cm). La vista previa no toca la tinta hasta soltar.

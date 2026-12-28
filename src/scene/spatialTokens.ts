@@ -11,6 +11,9 @@ export const BOARD = {
   width: BOARD_WIDTH,
   height: BOARD_HEIGHT,
   distance: 1.25,
+  /** Al acercarla: los bordes se alcanzan con el brazo, sin inclinarse. */
+  nearDistance: 0.5,
+  nearBelowEyes: 0.2,
   /** Altura usada en escritorio, cuando no hay cabeza que medir. */
   defaultHeight: 1.35,
   /** El centro queda ~10° por debajo de los ojos: 1.25 m · tan(10°). */

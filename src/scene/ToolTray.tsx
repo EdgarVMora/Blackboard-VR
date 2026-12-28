@@ -6,6 +6,7 @@ import type { Tool } from '../drawing/tools'
 import { INK_COLORS, selectColor, selectTool, useActiveTool } from '../drawing/toolStore'
 import { toggleDrawingHand, useDrawingHand, type Hand } from '../lib/handedness'
 import { saveSketch } from '../saving/saveSketch'
+import { toggleReach, useReach, type Reach } from './boardReach'
 import { useContactSurface } from './contactSurfaces'
 import { BUTTON, COLORS, TRAY } from './spatialTokens'
 import { BUTTON_Z, TrayButton } from './TrayButton'
@@ -33,7 +34,7 @@ const shapeButton = (label: string, icon: ShapeKind): ButtonSpec => ({
 })
 
 /** Arriba, con qué se dibuja; abajo, colores y acciones. Limpiar y Guardar van aislados. */
-const getRows = (hand: Hand): ButtonSpec[][][] => [
+const getRows = (hand: Hand, reach: Reach): ButtonSpec[][][] => [
   [
     [
       toolButton('Lápiz', 'pencil'),
@@ -58,6 +59,7 @@ const getRows = (hand: Hand): ButtonSpec[][][] => [
     [
       { label: 'Deshacer', onPress: () => sketch.undo() },
       { label: hand === 'left' ? 'Zurdo' : 'Diestro', onPress: toggleDrawingHand },
+      { label: reach === 'near' ? 'Alejar' : 'Acercar', onPress: toggleReach },
     ],
     [{ label: 'Limpiar', onPress: sketch.clear }, { label: 'Guardar', onPress: saveSketch }],
   ],
@@ -79,15 +81,16 @@ function layoutRow(groups: ButtonSpec[][], y: number) {
 
 const ROW_Y = (BUTTON.size + BUTTON.rowGap) / 2
 
-const layout = (hand: Hand) =>
-  getRows(hand).flatMap((groups, row) => layoutRow(groups, row === 0 ? ROW_Y : -ROW_Y))
+const layout = (hand: Hand, reach: Reach) =>
+  getRows(hand, reach).flatMap((groups, row) => layoutRow(groups, row === 0 ? ROW_Y : -ROW_Y))
 
 export function ToolTray() {
   const { tool, color } = useActiveTool()
   const hand = useDrawingHand()
+  const reach = useReach()
   const root = useRef<Group>(null)
   useContactSurface(root, CONTACT_AREA)
-  const buttons = useMemo(() => layout(hand), [hand])
+  const buttons = useMemo(() => layout(hand, reach), [hand, reach])
   return (
     <group ref={root} name="tool-tray" position={[0, TRAY.y, TRAY.z]} rotation-x={-TRAY.tilt}>
       {/* Los huecos también cuentan como bandeja: el rayo no pasa a través. */}
